@@ -1,0 +1,47 @@
+#include "pch.h"
+#include "Editor/SyntaxPalette.h"
+
+namespace tystie
+{
+
+namespace
+{
+
+using winrt::Windows::UI::ViewManagement::UIElementType;
+
+SyntaxPalette ReadContrastColors()
+{
+    const winrt::Windows::UI::ViewManagement::UISettings settings;
+    const auto read = [&settings](UIElementType element) {
+        const winrt::Windows::UI::Color color = settings.UIElementColor(element);
+        return slipway::ColorValue{color.A, color.R, color.G, color.B};
+    };
+    const slipway::ColorValue background = read(UIElementType::Window);
+    const slipway::ColorValue text = read(UIElementType::WindowText);
+    return {.background = background,
+            .text = text,
+            .lineNumbers = text,
+            .currentLine = background,
+            .selection = read(UIElementType::Highlight),
+            .caret = text};
+}
+
+} // namespace
+
+SyntaxPalette ReadSyntaxPalette(const slipway::ThemeService& themes, bool isDark)
+{
+    if (winrt::Windows::UI::ViewManagement::AccessibilitySettings{}.HighContrast())
+    {
+        return ReadContrastColors();
+    }
+    const slipway::ColorPalette& colors = isDark ? themes.Style().dark : themes.Style().light;
+    const slipway::ColorValue background = slipway::Blend(colors.surface, colors.windowBackground);
+    return {.background = background,
+            .text = slipway::Blend(colors.textPrimary, background),
+            .lineNumbers = slipway::Blend(colors.textSecondary, background),
+            .currentLine = slipway::Blend(colors.surfaceHover, background),
+            .selection = slipway::Blend(colors.selection, background),
+            .caret = slipway::Blend(colors.accent, background)};
+}
+
+} // namespace tystie

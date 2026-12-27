@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Tystie.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:slipway="using:Slipway"
+    Title="Tystie">
+    <Grid
+        x:Name="WindowSurface"
+        AllowDrop="True"
+        Background="{ThemeResource Window}"
+        KeyboardAcceleratorPlacementMode="Hidden">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <!-- Belongs to slipway::DesktopGlass. -->
+        <Canvas
+            x:Name="DesktopLayer"
+            Grid.RowSpan="3"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+        <Border
+            Grid.RowSpan="3"
+            Background="{ThemeResource WindowGlow}"
+            IsHitTestVisible="False" />
+        <slipway:WindowTitleBar x:Name="TitleBarView" IsTitleVisible="False">
+            <slipway:WindowTitleBar.Tools>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="MenuButton" Style="{StaticResource ToolbarButtonStyle}" />
+                    <Button x:Name="SettingsButton" Style="{StaticResource ToolbarButtonStyle}" />
+                </StackPanel>
+            </slipway:WindowTitleBar.Tools>
+        </slipway:WindowTitleBar>
+        <Border
+            x:Name="PaneSurface"
+            Grid.Row="1"
+            Margin="{StaticResource EditorMargin}"
+            Background="{ThemeResource Pane}"
+            CornerRadius="{StaticResource SurfaceRadius}" />
+        <Border
+            Grid.RowSpan="3"
+            Background="{ThemeResource CornerGlow}"
+            IsHitTestVisible="False" />
+        <Border x:Name="ImageLayer" IsHitTestVisible="False" />
+        <Border
+            x:Name="PageHost"
+            Grid.Row="1"
+            Margin="{StaticResource EditorMargin}"
+            CornerRadius="{StaticResource SurfaceRadius}" />
+        <Border x:Name="StatusBarHost" Grid.Row="2" Margin="{StaticResource StatusBarMargin}" />
+    </Grid>
+</Window>

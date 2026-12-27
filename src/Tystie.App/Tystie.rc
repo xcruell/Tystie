@@ -1,0 +1,33 @@
+#pragma code_page(65001)
+#include <winver.h>
+#include "ProgramVersion.h"
+
+// Windows shows the first icon for the program. WindowFrame uses it as well.
+1 ICON "..\\..\\assets\\icons\\app\\tystie.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION TYSTIE_VERSION_NUMBERS
+PRODUCTVERSION TYSTIE_VERSION_NUMBERS
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+{
+    BLOCK "StringFileInfo"
+    {
+        BLOCK "040704B0"
+        {
+            VALUE "CompanyName", "xcruell"
+            VALUE "FileDescription", "Tystie"
+            VALUE "FileVersion", TYSTIE_VERSION_TEXT
+            VALUE "InternalName", "Tystie"
+            VALUE "LegalCopyright", "© xcruell, MIT"
+            VALUE "OriginalFilename", "Tystie.exe"
+            VALUE "ProductName", "Tystie"
+            VALUE "ProductVersion", TYSTIE_VERSION_TEXT
+        }
+    }
+    BLOCK "VarFileInfo"
+    {
+        VALUE "Translation", 0x0407, 1200
+    }
+}

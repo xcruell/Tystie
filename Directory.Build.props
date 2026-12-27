@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings shared by all projects. Imported automatically by MSBuild. -->
+<Project>
+  <PropertyGroup>
+    <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+    <Flavor>$(Configuration)</Flavor>
+    <!-- Whoever works on Slipway as well has it in a folder beside this one. Packages always use the version that
+         belongs to this one of Tystie. -->
+    <SlipwayFolder>$(RepoRoot)external\Slipway\</SlipwayFolder>
+    <SlipwayFolder Condition="'$(Configuration)' != 'Package' and Exists('$(RepoRoot)..\Slipway\src\Slipway.Core')">$([System.IO.Path]::GetFullPath('$(RepoRoot)..\Slipway\'))</SlipwayFolder>
+    <!-- test.ps1 builds the tests and Core with AddressSanitizer. Separate folders keep both builds apart. -->
+    <Flavor Condition="'$(UseAsan)' == 'true'">$(Configuration)-asan</Flavor>
+    <OutDir>$(RepoRoot)build\$(Flavor)\$(MSBuildProjectName)\</OutDir>
+    <IntDir>$(RepoRoot)build\obj\$(Flavor)\$(MSBuildProjectName)\</IntDir>
+    <BaseIntermediateOutputPath>$(RepoRoot)build\obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(BaseIntermediateOutputPath)</MSBuildProjectExtensionsPath>
+
+    <!-- Lets C++ projects use PackageReference. Without it, build and restore disagree about the framework. -->
+    <EnableNativePackageReferenceSupport>true</EnableNativePackageReferenceSupport>
+    <RestorePackagesPath>$(RepoRoot)packages</RestorePackagesPath>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+
+    <!-- ATL is not installed. Without this, its missing folder ends up in LIB and causes warning CS1668. -->
+    <VC_LibraryPath_ATL_x64>;</VC_LibraryPath_ATL_x64>
+    <!-- The text editor. PackageDownload in Tystie.App fetches exactly this version. -->
+    <WinUIEditVersion>0.0.5-prerelease</WinUIEditVersion>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.19045.0</WindowsTargetPlatformMinVersion>
+  </PropertyGroup>
+</Project>

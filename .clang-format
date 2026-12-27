@@ -1,0 +1,15 @@
+BasedOnStyle: Microsoft
+Standard: c++20
+ColumnLimit: 110
+IndentWidth: 4
+AccessModifierOffset: -4
+PointerAlignment: Left
+NamespaceIndentation: None
+FixNamespaceComments: true
+AllowShortFunctionsOnASingleLine: Empty
+# Include order matters for pch.h and the generated C++/WinRT files.
+SortIncludes: Never
+# Without these, the test macros of CppUnitTest are not recognized as class and function.
+Macros:
+  - TEST_CLASS(name)=class name
+  - TEST_METHOD(name)=void name()

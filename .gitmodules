@@ -1,0 +1,3 @@
+[submodule "external/Slipway"]
+	path = external/Slipway
+	url = https://github.com/xcruell/Slipway.git
