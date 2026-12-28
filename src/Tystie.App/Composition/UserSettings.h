@@ -1,0 +1,64 @@
+#pragma once
+
+#include "ProgramVersion.h"
+#include "Slipway.Core/Platform/ProgramFolders.h"
+#include "Slipway.Core/Settings/SettingsFile.h"
+#include "Slipway/Composition/UserSettings.h"
+
+namespace tystie
+{
+
+// The only place with the name of the program.
+inline constexpr slipway::ProgramIdentity Identity{L"Tystie", L"xcruell/Tystie"};
+
+inline constexpr const wchar_t* Version = L"" TYSTIE_VERSION_TEXT;
+
+// What the user can switch on and off in the editor. The same for all tabs.
+struct ViewSettings
+{
+    bool showsLineNumbers{true};
+    bool folds{true};
+    bool matchesBraces{true};
+    bool wraps{};
+    bool showsColors{true};
+    // Beside a Markdown text.
+    bool showsPreview{};
+    // The limits of Scintilla.
+    static constexpr int LeastZoom = -10;
+    static constexpr int MostZoom = 60;
+    // In points, on top of the standard size.
+    int zoom{};
+};
+
+// Instead of the language that would be recognized for a file.
+struct ChosenLanguage
+{
+    std::wstring path;
+    // See LanguageDefinition, or PlainText.
+    std::wstring language;
+};
+
+struct Settings
+{
+    slipway::Settings shared;
+    ViewSettings view;
+    std::vector<ChosenLanguage> languages;
+};
+
+// Languages, colors and icons beside the program.
+[[nodiscard]] std::filesystem::path AssetDirectory();
+
+class SettingsStore
+{
+public:
+    [[nodiscard]] slipway::Result<Settings> Load() const;
+    [[nodiscard]] std::optional<slipway::FileError> Save(const Settings& settings,
+                                                         const Settings* previous) const;
+
+private:
+    slipway::SettingsFile m_file{slipway::SettingsFilePath(Identity), Identity};
+};
+
+using UserSettings = slipway::StoredSettings<SettingsStore, Settings>;
+
+} // namespace tystie

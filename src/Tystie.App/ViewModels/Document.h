@@ -19,16 +19,31 @@ struct Document
     LineEnding lineEnding{LineEnding::Windows};
     // Until the user converts them.
     bool hasMixedLineEndings{};
+    // Null for plain text.
+    const LanguageDefinition* language{};
+    // By the user. Empty if it is recognized.
+    std::wstring chosenLanguage;
     // The state of the file that the text comes from. Empty without a file.
     std::optional<slipway::FileStamp> stamp;
     // The file does not contain the text as it would be saved now, although the text is the same.
     bool isFormatChanged{};
+    // Restored but not read yet. That happens when the user looks at it for the first time.
+    std::optional<ViewPlace> waitingPlace;
+    // The last backup of the text, see SessionStore, and the version of the text in it.
+    std::wstring backup;
+    uint64_t backupVersion{};
+    // Shows live what other programs add to the file, and nothing else.
+    bool isFollowed{};
+    // The user does not want to be asked about that any more.
+    bool isFollowingDeclined{};
     // While it is read or written.
     bool isBusy{};
     // While the user decides about a change by another program.
     bool isAsking{};
 
     [[nodiscard]] bool HasUnsavedChanges() const;
+    // There is a file, and its content is the text.
+    [[nodiscard]] bool CanBeFollowed() const;
     // Nothing would be lost without it.
     [[nodiscard]] bool IsUntouched() const;
 };

@@ -1,0 +1,6 @@
+{
+    "name": "Diff",
+    "lexer": "diff",
+    "extensions": ["diff", "patch", "rej"],
+    "firstLines": ["diff --git ", "--- a/"]
+}

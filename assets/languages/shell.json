@@ -1,0 +1,10 @@
+{
+    "name": "Shell",
+    "lexer": "bash",
+    "extensions": ["sh", "bash", "zsh", "ksh", "fish", "command", "bats"],
+    "fileNames": [".bashrc", ".bash_profile", ".bash_aliases", ".profile", ".zshrc", ".zprofile", ".zshenv", "gradlew", "PKGBUILD"],
+    "interpreters": ["sh", "bash", "zsh", "ksh", "dash", "ash", "fish"],
+    "keywords": [
+        "alias bg bind break builtin caller case cd command compgen complete continue coproc declare dirs disown do done echo elif else enable esac eval exec exit export false fc fg fi for function getopts hash help history if in jobs kill let local logout mapfile popd printf pushd pwd read readarray readonly return select set shift shopt source suspend test then time times trap true type typeset ulimit umask unalias unset until wait while"
+    ]
+}

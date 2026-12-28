@@ -3,6 +3,8 @@
 
 #include "Language/Texts.h"
 #include "Slipway.Core/Language/Language.h"
+#include "Slipway/Controls/SettingsCard.h"
+#include "Slipway/Controls/SwitchButton.h"
 #include "Slipway/Settings/CommonCards.h"
 #include "Slipway/Settings/ShortcutsCard.h"
 #include "Slipway/Settings/Slipway.AppearanceView.xaml.h"
@@ -50,6 +52,7 @@ void SettingsPage::AddTopics()
 {
     const slipway::Texts& texts = slipway::CurrentTexts();
     const auto first = m_page->AddTopic(texts.appearance(), Icon::Look, [this] { ShowAppearance(); });
+    m_page->AddTopic(CurrentTexts().editorSettings(), Icon::View, [this] { ShowEditor(); });
     m_page->AddTopic(texts.mouseAndKeyboard(), Icon::Mouse, [this] {
         slipway::AddScrollingCard(*m_page, m_services.sections, m_services.scrolling, m_services.errors);
         slipway::AddShortcutsCard(
@@ -72,6 +75,27 @@ void SettingsPage::ShowAppearance()
         m_services.errors));
 }
 
+void SettingsPage::ShowEditor()
+{
+    const Texts& texts = CurrentTexts();
+    UserSettings& settings = m_services.settings;
+    const auto view = slipway::AddCard(m_page->Page(), m_services.sections, texts.view(), L"settings.view");
+    const auto addSwitch = [&](const wchar_t* name, bool ViewSettings::* value) {
+        view.Children().Append(slipway::CreateSwitchButton(
+            name, settings.Current().view.*value, m_services.errors, [&settings, value](bool isOn) {
+                settings.Change([&](Settings& all) { all.view.*value = isOn; });
+            }));
+    };
+    addSwitch(texts.lineNumbers(), &ViewSettings::showsLineNumbers);
+    addSwitch(texts.folding(), &ViewSettings::folds);
+    addSwitch(texts.matchBraces(), &ViewSettings::matchesBraces);
+    addSwitch(texts.colorCodes(), &ViewSettings::showsColors);
+    addSwitch(texts.wordWrap(), &ViewSettings::wraps);
+    const auto recovery =
+        slipway::AddCard(m_page->Page(), m_services.sections, texts.recovery(), L"settings.recovery");
+    slipway::AddHint(recovery, texts.recoveryHint());
+}
+
 void SettingsPage::ShowAbout()
 {
     slipway::AddAboutCard(
@@ -83,6 +107,7 @@ void SettingsPage::ShowAbout()
          .credits = CurrentTexts().credits(),
          .openLicenses = [] { OpenWithWindows((slipway::ProgramDirectory() / L"licenses").wstring()); }},
         m_services.icons, m_services.errors);
+    slipway::AddOtherProgramsCard(*m_page, m_services.sections, Identity, m_services.errors);
     slipway::AddUpdateCard(*m_page, m_services.sections, m_services.updates, m_services.errors,
                            m_actions.closeWindow);
 }

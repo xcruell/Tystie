@@ -1,5 +1,4 @@
 #include <condition_variable>
-#include <fstream>
 #include <vector>
 
 #include <Windows.h>
@@ -40,11 +39,6 @@ private:
     std::condition_variable m_arrived;
     std::vector<std::optional<slipway::FileStamp>> m_stamps;
 };
-
-void Put(const std::filesystem::path& path, std::string_view text)
-{
-    std::ofstream{path, std::ios::binary} << text;
-}
 
 } // namespace
 

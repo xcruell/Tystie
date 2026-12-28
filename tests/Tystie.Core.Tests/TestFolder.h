@@ -1,6 +1,8 @@
 #pragma once
 
 #include <filesystem>
+#include <string>
+#include <string_view>
 
 namespace tystie::tests
 {
@@ -20,5 +22,8 @@ public:
 private:
     std::filesystem::path m_path;
 };
+
+void Put(const std::filesystem::path& path, std::string_view bytes);
+[[nodiscard]] std::string Get(const std::filesystem::path& path);
 
 } // namespace tystie::tests

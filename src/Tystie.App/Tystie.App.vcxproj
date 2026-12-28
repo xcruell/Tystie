@@ -76,6 +76,7 @@
     <ResourceCompile Include="Tystie.rc" />
     <ApplicationDefinition Include="App.xaml" />
     <Page Include="Themes\Editor.xaml" />
+    <Page Include="Themes\Markdown.xaml" />
     <Page Include="Views\MainWindow.xaml" />
     <Midl Include="Views\MainWindow.idl" />
     <ClInclude Include="App.xaml.h"><DependentUpon>App.xaml</DependentUpon></ClInclude>
@@ -91,6 +92,14 @@
     <!-- Only the icons that Themes\Icons.h names, apart from those that Slipway copies itself. -->
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\app\tystie.svg"><DestinationFolders>$(OutDir)icons\app</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\redo.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\apps-list-detail.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\arrow-sync.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\folder.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\document-folder.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\data-line.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\content-view.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\book-open.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\image-off.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\arrow-left.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\arrow-right.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\search.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
@@ -103,6 +112,9 @@
     <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\number-symbol-square.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
   </ItemGroup>
   <ItemGroup>
+    <CopyFileToFolders Include="$(RepoRoot)assets\languages\*.json"><DestinationFolders>$(OutDir)assets\languages</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\lexers\*.json"><DestinationFolders>$(OutDir)assets\lexers</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\syntax\*.json"><DestinationFolders>$(OutDir)assets\syntax</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)LICENSE"><DestinationFolders>$(OutDir)licenses</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)THIRD-PARTY-NOTICES.md"><DestinationFolders>$(OutDir)licenses</DestinationFolders></CopyFileToFolders>
   </ItemGroup>

@@ -1,0 +1,8 @@
+{
+    "name": "Batch",
+    "lexer": "batch",
+    "extensions": ["bat", "cmd", "nt", "btm"],
+    "keywords": [
+        "assoc aux break call cd chcp chdir choice cls cmdextversion color comspec con copy country ctty date defined del dir disabledelayedexpansion disableextensions do echo else enabledelayedexpansion enableextensions endlocal equ erase errorlevel exist exit for ftype geq goto gtr if in leq lss md mkdir mklink move neq not nul path pause popd prompt pushd rd rem ren rename rmdir set setlocal shift start time title type ver verify vol"
+    ]
+}

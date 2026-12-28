@@ -1,0 +1,13 @@
+$main: #3A9BF5;
+
+// A comment in one line
+@mixin round($radius: 4px) {
+    border-radius: $radius;
+}
+
+.card {
+    @include round(8px);
+    &:hover {
+        color: darken($main, 10%);
+    }
+}

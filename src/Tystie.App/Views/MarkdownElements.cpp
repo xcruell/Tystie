@@ -1,0 +1,470 @@
+#include "pch.h"
+#include "Views/MarkdownElements.h"
+
+#include "Language/Texts.h"
+#include "Markdown/LinkTarget.h"
+#include "Slipway.Core/Domain/FileAddress.h"
+#include "Slipway.Core/Platform/Utf8.h"
+#include "Slipway/Controls/StyledElements.h"
+#include "Slipway/Themes/ThemeResource.h"
+#include "Themes/Icons.h"
+
+namespace tystie
+{
+
+using namespace winrt::Microsoft::UI::Xaml;
+using namespace winrt::Microsoft::UI::Xaml::Controls;
+using namespace winrt::Microsoft::UI::Xaml::Documents;
+using slipway::ThemeResource;
+using ElementStyle = winrt::Microsoft::UI::Xaml::Style;
+using winrt::Windows::UI::Text::FontStyle;
+using winrt::Windows::UI::Text::TextDecorations;
+
+namespace
+{
+
+constexpr const wchar_t* ErrorContext = L"Preview";
+// Longer code is shown without colors, which would need too many elements.
+constexpr size_t LongestColoredCode = 50 * 1024;
+
+template <typename Target> void ApplyStyle(Target const& element, const wchar_t* style)
+{
+    element.Style(ThemeResource<ElementStyle>(style));
+}
+
+Run CreateRun(const MarkdownSpan& span)
+{
+    const Run run;
+    run.Text(span.text);
+    if (span.isBold)
+    {
+        run.FontWeight(winrt::Microsoft::UI::Text::FontWeights::SemiBold());
+    }
+    if (span.isItalic)
+    {
+        run.FontStyle(FontStyle::Italic);
+    }
+    if (span.isStruckOut)
+    {
+        run.TextDecorations(TextDecorations::Strikethrough);
+    }
+    if (span.kind == MarkdownSpan::Kind::Code)
+    {
+        run.FontFamily(ThemeResource<Media::FontFamily>(L"CodeFont"));
+    }
+    return run;
+}
+
+// Whether something would happen after a click.
+bool CanFollow(const std::wstring& link, const std::wstring& documentPath)
+{
+    const LinkTarget target = ReadLink(link, documentPath);
+    if (target.kind != LinkTarget::Kind::Web)
+    {
+        return target.kind != LinkTarget::Kind::Other;
+    }
+    try
+    {
+        const winrt::Windows::Foundation::Uri address{target.value};
+        return true;
+    }
+    catch (const winrt::hresult_invalid_argument&)
+    {
+        return false;
+    }
+}
+
+// Code within a text lies on a plate of its own.
+void HighlightCode(RichTextBlock const& text, const std::vector<MarkdownSpan>& spans,
+                   const SyntaxPalette& colors)
+{
+    const TextHighlighter highlighter;
+    highlighter.Background(CreateBrush(colors.currentLine));
+    highlighter.Foreground(CreateBrush(colors.text));
+    int32_t position = 0;
+    for (const MarkdownSpan& span : spans)
+    {
+        const bool hasText = span.kind == MarkdownSpan::Kind::Text || span.kind == MarkdownSpan::Kind::Code;
+        const int32_t length = hasText ? static_cast<int32_t>(span.text.size()) : 1;
+        if (span.kind == MarkdownSpan::Kind::Code)
+        {
+            highlighter.Ranges().Append({position, length});
+        }
+        position += length;
+    }
+    if (highlighter.Ranges().Size() > 0)
+    {
+        text.TextHighlighters().Append(highlighter);
+    }
+}
+
+TextAlignment AlignmentOf(MarkdownBlock::Side side)
+{
+    switch (side)
+    {
+    case MarkdownBlock::Side::Left:
+        return TextAlignment::Left;
+    case MarkdownBlock::Side::Center:
+        return TextAlignment::Center;
+    case MarkdownBlock::Side::Right:
+        return TextAlignment::Right;
+    }
+    FAIL_FAST();
+}
+
+ColumnDefinition CreateColumn(double width, GridUnitType unit)
+{
+    ColumnDefinition column;
+    column.Width({width, unit});
+    return column;
+}
+
+} // namespace
+
+MarkdownElements::MarkdownElements(XamlRoot const& root, const LanguageCatalog& languages,
+                                   std::function<void(std::wstring link)> followLink,
+                                   slipway::IconProvider& icons, slipway::ErrorReporter& errors)
+    : m_languages{languages}, m_followLink{std::move(followLink)}, m_icons{icons}, m_errors{errors},
+      m_code{std::make_unique<EditorView>(root, errors)}
+{
+}
+
+void MarkdownElements::Paint(const SyntaxPalette& colors)
+{
+    m_colors = colors;
+    m_code->Show(colors);
+}
+
+FrameworkElement MarkdownElements::Create(const MarkdownBlock& block,
+                                          const PreviewViewModel::Preview& preview) const
+{
+    using enum MarkdownBlock::Kind;
+    switch (block.kind)
+    {
+    case Paragraph:
+        return CreateText(block, L"MarkdownTextStyle", preview);
+    case Heading: {
+        const RichTextBlock heading =
+            CreateText(block, std::format(L"MarkdownHeading{}Style", block.level).c_str(), preview);
+        Automation::AutomationProperties::SetHeadingLevel(
+            heading, static_cast<Automation::Peers::AutomationHeadingLevel>(block.level));
+        return heading;
+    }
+    case Quote:
+        return CreateQuote(block, preview);
+    case List:
+        return CreateList(block, preview);
+    case Item:
+        return CreateAll(block.children, preview);
+    case Code:
+        return CreateCode(block);
+    case Rule: {
+        const Border rule;
+        ApplyStyle(rule, L"MarkdownRuleStyle");
+        return rule;
+    }
+    case Table:
+        return CreateTable(block, preview);
+    case Row:
+    case Cell:
+        break;
+    }
+    FAIL_FAST();
+}
+
+StackPanel MarkdownElements::CreateAll(const std::vector<MarkdownBlock>& blocks,
+                                       const PreviewViewModel::Preview& preview) const
+{
+    const Panel panel;
+    ApplyStyle(panel, L"MarkdownBlocksStyle");
+    for (const MarkdownBlock& block : blocks)
+    {
+        panel.Children().Append(Create(block, preview));
+    }
+    return panel;
+}
+
+RichTextBlock MarkdownElements::CreateText(const MarkdownBlock& block, const wchar_t* style,
+                                           const PreviewViewModel::Preview& preview) const
+{
+    const RichTextBlock text;
+    ApplyStyle(text, style);
+    const Documents::Paragraph paragraph;
+    for (size_t next = 0; next < block.spans.size();)
+    {
+        next = AddSpans(paragraph.Inlines(), block.spans, next, preview);
+    }
+    text.Blocks().Append(paragraph);
+    HighlightCode(text, block.spans, m_colors);
+    return text;
+}
+
+size_t MarkdownElements::AddSpans(Inlines const& inlines, const std::vector<MarkdownSpan>& spans,
+                                  size_t first, const PreviewViewModel::Preview& preview) const
+{
+    const MarkdownSpan& span = spans[first];
+    if (span.kind == MarkdownSpan::Kind::LineBreak)
+    {
+        inlines.Append(LineBreak{});
+        return first + 1;
+    }
+    if (span.kind == MarkdownSpan::Kind::Picture)
+    {
+        const InlineUIContainer container;
+        container.Child(CreatePicture(span, preview));
+        inlines.Append(container);
+        return first + 1;
+    }
+    if (span.link.empty() || !CanFollow(span.link, preview.documentPath))
+    {
+        inlines.Append(CreateRun(span));
+        return first + 1;
+    }
+    const Hyperlink link;
+    link.Foreground(CreateBrush(m_colors.link));
+    ToolTipService::SetToolTip(link, winrt::box_value(span.link));
+    link.Click([this, target = span.link](auto&&, auto&&) {
+        m_errors.Guard(ErrorContext, [&] { m_followLink(target); });
+    });
+    size_t next = first;
+    for (; next < spans.size() && spans[next].link == span.link &&
+           (spans[next].kind == MarkdownSpan::Kind::Text || spans[next].kind == MarkdownSpan::Kind::Code);
+         ++next)
+    {
+        link.Inlines().Append(CreateRun(spans[next]));
+    }
+    inlines.Append(link);
+    return next;
+}
+
+FrameworkElement MarkdownElements::CreateList(const MarkdownBlock& list,
+                                              const PreviewViewModel::Preview& preview) const
+{
+    const Grid grid;
+    ApplyStyle(grid, L"MarkdownListStyle");
+    grid.ColumnDefinitions().Append(CreateColumn(1, GridUnitType::Auto));
+    grid.ColumnDefinitions().Append(CreateColumn(1, GridUnitType::Star));
+    for (size_t index = 0; index < list.children.size(); ++index)
+    {
+        RowDefinition row;
+        row.Height({1, GridUnitType::Auto});
+        grid.RowDefinitions().Append(row);
+        const Element marker = CreateMarker(list, index);
+        const Element content = Create(list.children[index], preview);
+        Grid::SetColumn(content, 1);
+        for (const Element& element : {marker, content})
+        {
+            Grid::SetRow(element, static_cast<int32_t>(index));
+            grid.Children().Append(element);
+        }
+    }
+    return grid;
+}
+
+FrameworkElement MarkdownElements::CreateMarker(const MarkdownBlock& list, size_t index) const
+{
+    if (const std::optional<bool> isDone = list.children[index].isDone)
+    {
+        const Primitives::ToggleButton mark;
+        ApplyStyle(mark, L"MarkdownTaskStyle");
+        mark.IsChecked(*isDone);
+        const Texts& texts = CurrentTexts();
+        Automation::AutomationProperties::SetName(mark, *isDone ? texts.taskDone() : texts.taskOpen());
+        return mark;
+    }
+    return slipway::CreateText(list.firstNumber ? std::to_wstring(*list.firstNumber + index) + L"."
+                                                : std::wstring{L"\u2022"},
+                               L"MarkdownMarkerStyle");
+}
+
+FrameworkElement MarkdownElements::CreateQuote(const MarkdownBlock& quote,
+                                               const PreviewViewModel::Preview& preview) const
+{
+    const Border border;
+    ApplyStyle(border, L"MarkdownQuoteStyle");
+    border.Child(CreateAll(quote.children, preview));
+    return border;
+}
+
+FrameworkElement MarkdownElements::CreateTable(const MarkdownBlock& table,
+                                               const PreviewViewModel::Preview& preview) const
+{
+    // In characters. Columns share the space by the length of their texts, but usual words stay whole.
+    constexpr size_t Widest = 40;
+    constexpr size_t LongestWord = 16;
+    struct Column
+    {
+        size_t text{1};
+        size_t word{1};
+    };
+    std::vector<Column> columns;
+    const Grid grid;
+    ApplyStyle(grid, L"MarkdownTableStyle");
+    for (size_t index = 0; index < table.children.size(); ++index)
+    {
+        RowDefinition row;
+        row.Height({1, GridUnitType::Auto});
+        grid.RowDefinitions().Append(row);
+        const std::vector<MarkdownBlock>& cells = table.children[index].children;
+        columns.resize(std::max(columns.size(), cells.size()));
+        for (size_t column = 0; column < cells.size(); ++column)
+        {
+            const MarkdownBlock& cell = cells[column];
+            size_t length = 0;
+            size_t word = 0;
+            for (const MarkdownSpan& span : cell.spans)
+            {
+                for (const wchar_t character : span.text)
+                {
+                    word = character == L' ' ? 0 : word + 1;
+                    columns[column].word = std::clamp(word, columns[column].word, LongestWord);
+                }
+                length += span.text.size();
+            }
+            columns[column].text = std::clamp(length, columns[column].text, Widest);
+            const RichTextBlock text = CreateText(
+                cell, cell.isInHeader ? L"MarkdownHeaderCellStyle" : L"MarkdownTextStyle", preview);
+            text.TextAlignment(AlignmentOf(cell.side));
+            const Border border;
+            ApplyStyle(border, L"MarkdownCellStyle");
+            border.Child(text);
+            Grid::SetRow(border, static_cast<int32_t>(index));
+            Grid::SetColumn(border, static_cast<int32_t>(column));
+            grid.Children().Append(border);
+        }
+    }
+    const auto widthOf = [character = ThemeResource<double>(L"MarkdownCharacterWidth"),
+                          space = ThemeResource<double>(L"MarkdownCellSpace")](size_t length) {
+        return static_cast<double>(length) * character + space;
+    };
+    double narrowest = 0;
+    double widest = 0;
+    for (const Column& column : columns)
+    {
+        const ColumnDefinition definition = CreateColumn(widthOf(column.text), GridUnitType::Star);
+        definition.MinWidth(widthOf(column.word));
+        grid.ColumnDefinitions().Append(definition);
+        narrowest += widthOf(column.word);
+        widest += widthOf(column.text);
+    }
+    // Too many columns can be scrolled sideways. The wheel stays with the page.
+    const ScrollView scroller;
+    scroller.ContentOrientation(ScrollingContentOrientation::Both);
+    scroller.VerticalScrollMode(ScrollingScrollMode::Disabled);
+    scroller.VerticalScrollBarVisibility(ScrollingScrollBarVisibility::Hidden);
+    scroller.IgnoredInputKinds(ScrollingInputKinds::MouseWheel);
+    scroller.Content(grid);
+    scroller.SizeChanged(
+        [weakGrid = winrt::make_weak(grid), narrowest, widest](auto&&, SizeChangedEventArgs const& args) {
+            if (const auto table = weakGrid.get())
+            {
+                table.Width(std::clamp<double>(args.NewSize().Width, narrowest, widest));
+            }
+        });
+    return scroller;
+}
+
+FrameworkElement MarkdownElements::CreateCode(const MarkdownBlock& code) const
+{
+    const RichTextBlock text;
+    ApplyStyle(text, L"MarkdownCodeStyle");
+    const Documents::Paragraph paragraph;
+    std::string_view content{code.code};
+    if (content.ends_with('\n'))
+    {
+        content.remove_suffix(1);
+    }
+    m_code->Language(content.size() <= LongestColoredCode ? m_languages.FindByName(code.language) : nullptr);
+    m_code->Text(content);
+    for (const EditorView::ColoredPart& part : m_code->ColoredParts())
+    {
+        const Run run;
+        run.Text(slipway::FromUtf8(content.substr(part.range.start, part.range.length)).value());
+        run.Foreground(CreateBrush(part.color));
+        paragraph.Inlines().Append(run);
+    }
+    text.Blocks().Append(paragraph);
+    const Border plate;
+    ApplyStyle(plate, L"MarkdownCodePlateStyle");
+    // The colors of the code are made to be readable on this one.
+    plate.Background(CreateBrush(m_colors.currentLine));
+    plate.Child(text);
+    return plate;
+}
+
+FrameworkElement MarkdownElements::CreatePicture(const MarkdownSpan& picture,
+                                                 const PreviewViewModel::Preview& preview) const
+{
+    const auto file = preview.pictures.find(picture.source);
+    if (file == preview.pictures.end())
+    {
+        return CreatePlaceholder(picture, preview.documentPath);
+    }
+    const Border host;
+    const Image image;
+    ApplyStyle(image, L"MarkdownPictureStyle");
+    Automation::AutomationProperties::SetName(image, picture.text);
+    const winrt::Windows::Foundation::Uri address{slipway::FileAddress(file->second)};
+    // Loading can end after the preview is gone.
+    const auto showPlaceholder = [placeholder = CreatePlaceholder(picture, preview.documentPath),
+                                  weakHost = winrt::make_weak(host)](auto&&, auto&&) {
+        if (const auto border = weakHost.get())
+        {
+            border.Child(placeholder);
+        }
+    };
+    if (std::filesystem::path{file->second}.extension() == L".svg")
+    {
+        const Media::Imaging::SvgImageSource source{address};
+        source.OpenFailed(showPlaceholder);
+        image.Source(source);
+    }
+    else
+    {
+        const Media::Imaging::BitmapImage source;
+        // The file may be another one than before.
+        source.CreateOptions(Media::Imaging::BitmapCreateOptions::IgnoreImageCache);
+        // Small ones are not enlarged.
+        source.ImageOpened([weakImage = winrt::make_weak(image)](auto const& sender, auto&&) {
+            if (const auto opened = weakImage.get())
+            {
+                opened.MaxWidth(sender.template as<Media::Imaging::BitmapImage>().PixelWidth());
+            }
+        });
+        source.ImageFailed(showPlaceholder);
+        source.UriSource(address);
+        image.Source(source);
+    }
+    host.Child(image);
+    return host;
+}
+
+FrameworkElement MarkdownElements::CreatePlaceholder(const MarkdownSpan& picture,
+                                                     const std::wstring& documentPath) const
+{
+    const Texts& texts = CurrentTexts();
+    const bool isOnline = ReadLink(picture.source, documentPath).kind == LinkTarget::Kind::Web;
+    const std::wstring reason{isOnline ? texts.pictureFromInternet() : texts.pictureMissing()};
+    const Panel content;
+    ApplyStyle(content, L"FindRowStyle");
+    content.Children().Append(
+        slipway::CreateIcon(m_icons.Get(isOnline ? Icon::Picture : Icon::PictureMissing), L"MarkSize"));
+    if (!picture.text.empty())
+    {
+        content.Children().Append(slipway::CreateText(picture.text, L"MarkdownPlaceholderTextStyle"));
+    }
+    content.Children().Append(slipway::CreateText(picture.source, L"MarkdownPlaceholderAddressStyle"));
+    const Button button;
+    ApplyStyle(button, L"MarkdownPlaceholderStyle");
+    button.Content(content);
+    const std::wstring& target = picture.link.empty() ? picture.source : picture.link;
+    button.IsEnabled((isOnline || !picture.link.empty()) && CanFollow(target, documentPath));
+    button.Click(
+        [this, target](auto&&, auto&&) { m_errors.Guard(ErrorContext, [&] { m_followLink(target); }); });
+    const std::wstring description = std::format(L"{}\n{}", reason, picture.source);
+    ToolTipService::SetToolTip(button, winrt::box_value(description));
+    Automation::AutomationProperties::SetName(button, std::format(L"{} {}", picture.text, description));
+    return button;
+}
+
+} // namespace tystie

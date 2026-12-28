@@ -13,7 +13,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" MinHeight="{StaticResource PageBottomSpace}" />
         </Grid.RowDefinitions>
         <!-- Belongs to slipway::DesktopGlass. -->
         <Canvas
@@ -49,6 +49,28 @@
             Grid.Row="1"
             Margin="{StaticResource EditorMargin}"
             CornerRadius="{StaticResource SurfaceRadius}" />
+        <!-- The text and what belongs to it. Hidden behind other pages. -->
+        <Grid
+            x:Name="EditorPane"
+            Grid.Row="1"
+            Margin="{StaticResource EditorMargin}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Border x:Name="FollowBarHost" />
+            <Border x:Name="FindBarHost" Grid.Row="1" />
+            <!-- Divided by slipway::SplitPanes. -->
+            <Grid x:Name="TextAndPreview" Grid.Row="2">
+                <Border x:Name="EditorHost" CornerRadius="{StaticResource SurfaceRadius}" />
+                <Border x:Name="SwatchesHost" />
+                <Border x:Name="MarksHost" IsHitTestVisible="False" />
+                <Border x:Name="StartHost" />
+            </Grid>
+            <Border x:Name="FolderSearchHost" Grid.Row="3" />
+        </Grid>
         <Border x:Name="StatusBarHost" Grid.Row="2" Margin="{StaticResource StatusBarMargin}" />
     </Grid>
 </Window>

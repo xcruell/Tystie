@@ -1,0 +1,11 @@
+{
+    "name": "PowerShell",
+    "lexer": "powershell",
+    "extensions": ["ps1", "psm1", "psd1"],
+    "interpreters": ["pwsh", "powershell"],
+    "keywords": [
+        "begin break catch class configuration continue data define do dynamicparam else elseif end enum exit filter finally for foreach from function hidden if in inlinescript parallel param process return sequence static switch throw trap try until using var while workflow",
+        "add-content add-member add-type clear-content clear-host clear-item clear-variable compare-object convertfrom-csv convertfrom-json convertto-csv convertto-html convertto-json convertto-xml copy-item export-csv expand-archive compress-archive foreach-object format-list format-table format-wide get-acl get-alias get-childitem get-cimclass get-ciminstance get-command get-content get-credential get-date get-eventlog get-filehash get-help get-host get-item get-itemproperty get-job get-location get-member get-module get-process get-psdrive get-random get-service get-variable get-winevent get-wmiobject group-object import-csv import-module invoke-command invoke-expression invoke-restmethod invoke-webrequest join-path measure-command measure-object move-item new-guid new-item new-itemproperty new-object new-psdrive new-variable out-file out-gridview out-host out-null out-string pop-location push-location read-host receive-job remove-item remove-itemproperty remove-job remove-module remove-variable rename-item resolve-path restart-computer restart-service select-object select-string select-xml set-acl set-alias set-content set-executionpolicy set-item set-itemproperty set-location set-service set-strictmode set-variable sort-object split-path start-job start-process start-service start-sleep start-transcript stop-job stop-process stop-service stop-transcript tee-object test-connection test-path unblock-file wait-job wait-process where-object write-debug write-error write-host write-information write-output write-progress write-verbose write-warning",
+        "cat cd cls copy cp curl del dir echo erase fl foreach ft gc gci gcm gi gm group gsv gwmi h iex iwr kill ls md measure mkdir move mv ni popd ps pushd pwd r rd ren ri rm rmdir sc select sleep sort tee type wget where write"
+    ]
+}

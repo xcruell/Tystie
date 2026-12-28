@@ -1,0 +1,7 @@
+{
+    "name": "TOML",
+    "lexer": "toml",
+    "extensions": ["toml"],
+    "fileNames": ["Cargo.lock", "Pipfile", "poetry.lock", "uv.lock"],
+    "keywords": ["true false inf nan"]
+}

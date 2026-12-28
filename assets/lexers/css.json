@@ -1,0 +1,11 @@
+{
+    "tag": "1",
+    "type": "2 10",
+    "keyword": "3 4 11 18 20 21",
+    "operator": "5",
+    "attribute": "6 7 15 16 17 19",
+    "comment": "9",
+    "preprocessor": "12 22",
+    "string": "13 14",
+    "function": "23"
+}

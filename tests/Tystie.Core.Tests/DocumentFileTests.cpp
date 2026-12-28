@@ -22,20 +22,6 @@ namespace tystie::tests
 namespace
 {
 
-void Put(const std::filesystem::path& path, std::string_view bytes)
-{
-    std::ofstream file{path, std::ios::binary};
-    file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-    Assert::IsTrue(file.good());
-}
-
-std::string Get(const std::filesystem::path& path)
-{
-    std::ifstream file{path, std::ios::binary};
-    Assert::IsTrue(file.good());
-    return {std::istreambuf_iterator{file}, {}};
-}
-
 slipway::Result<LoadedDocument> Load(const std::filesystem::path& path,
                                      std::optional<unsigned> codePage = std::nullopt)
 {

@@ -1,0 +1,10 @@
+{
+    "name": "Ruby",
+    "lexer": "ruby",
+    "extensions": ["rb", "rbw", "rake", "gemspec", "ru", "podspec"],
+    "fileNames": ["Gemfile", "Rakefile", "Guardfile", "Podfile", "Vagrantfile", "Brewfile"],
+    "interpreters": ["ruby", "jruby"],
+    "keywords": [
+        "__ENCODING__ __FILE__ __LINE__ __method__ BEGIN END alias and attr_accessor attr_reader attr_writer begin break case class def defined? do else elsif end ensure extend false for if in include loop module next nil not or prepend private protected public raise redo require require_relative rescue retry return self super then true undef unless until when while yield"
+    ]
+}

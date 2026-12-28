@@ -4,10 +4,12 @@
   <PropertyGroup>
     <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
     <Flavor>$(Configuration)</Flavor>
+    <!-- package.ps1 builds in folders of its own. -->
+    <Flavor Condition="'$(IsPackage)' == 'true'">Package</Flavor>
     <!-- Whoever works on Slipway as well has it in a folder beside this one. Packages always use the version that
          belongs to this one of Tystie. -->
     <SlipwayFolder>$(RepoRoot)external\Slipway\</SlipwayFolder>
-    <SlipwayFolder Condition="'$(Configuration)' != 'Package' and Exists('$(RepoRoot)..\Slipway\src\Slipway.Core')">$([System.IO.Path]::GetFullPath('$(RepoRoot)..\Slipway\'))</SlipwayFolder>
+    <SlipwayFolder Condition="'$(IsPackage)' != 'true' and Exists('$(RepoRoot)..\Slipway\src\Slipway.Core')">$([System.IO.Path]::GetFullPath('$(RepoRoot)..\Slipway\'))</SlipwayFolder>
     <!-- test.ps1 builds the tests and Core with AddressSanitizer. Separate folders keep both builds apart. -->
     <Flavor Condition="'$(UseAsan)' == 'true'">$(Configuration)-asan</Flavor>
     <OutDir>$(RepoRoot)build\$(Flavor)\$(MSBuildProjectName)\</OutDir>

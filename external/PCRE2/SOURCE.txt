@@ -1,0 +1,3 @@
+PCRE2 10.50, https://github.com/PCRE2Project/pcre2
+Unchanged files of its folder src, without those for the JIT compiler. config.h, pcre2.h and pcre2_chartables.c are its
+files config.h.generic, pcre2.h.generic and pcre2_chartables.c.dist.

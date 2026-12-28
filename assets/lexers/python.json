@@ -1,0 +1,10 @@
+{
+    "comment": "1 12",
+    "number": "2",
+    "string": "3 4 6 7 13 16 17 18 19",
+    "keyword": "5",
+    "type": "8 14",
+    "function": "9",
+    "operator": "10",
+    "preprocessor": "15"
+}

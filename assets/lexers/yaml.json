@@ -1,0 +1,11 @@
+{
+    "comment": "1",
+    "attribute": "2",
+    "keyword": "3",
+    "number": "4",
+    "type": "5",
+    "preprocessor": "6",
+    "string": "7",
+    "error": "8",
+    "operator": "9"
+}

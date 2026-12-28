@@ -1,0 +1,7 @@
+{
+    "name": "XML",
+    "lexer": "xml",
+    "extensions": ["xml", "xsd", "xsl", "xslt", "xaml", "svg", "rss", "atom", "wsdl", "plist", "resx", "config", "manifest", "csproj", "fsproj", "vbproj", "vcxproj", "vcxitems", "filters", "props", "targets", "nuspec", "ruleset", "gpx", "kml", "dae", "fxml", "jnlp", "iml"],
+    "fileNames": ["pom.xml"],
+    "firstLines": ["<?xml"]
+}

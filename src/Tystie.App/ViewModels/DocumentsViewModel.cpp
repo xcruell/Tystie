@@ -7,6 +7,7 @@
 #include "Slipway.Core/Operations/SafeFileWriter.h"
 #include "Slipway.Core/Platform/Utf8.h"
 #include "Slipway/Composition/UiThread.h"
+#include "ViewModels/Attempt.h"
 
 namespace tystie
 {
@@ -27,17 +28,6 @@ std::wstring CharacterAt(const std::string& text, size_t position)
     return slipway::FromUtf8(std::string_view{text}.substr(position, end - position)).value();
 }
 
-// Runs work on a background thread. The UI thread gets the result, or the exception, by calling what this
-// returns. Everything that is cleaned up on the way belongs to the UI thread.
-template <typename Work> auto Attempt(Work work)
-{
-    using Outcome = decltype(work());
-    std::packaged_task<Outcome()> task{std::move(work)};
-    std::shared_future<Outcome> outcome = task.get_future().share();
-    task();
-    return [outcome = std::move(outcome)] { return outcome.get(); };
-}
-
 // Nothing is written if a character does not exist in the encoding. Then its position is returned.
 std::variant<size_t, slipway::Result<slipway::WrittenFile>> EncodeAndWrite(
     const std::string& text, TextEncoding encoding, const std::wstring& path,
@@ -53,28 +43,35 @@ std::variant<size_t, slipway::Result<slipway::WrittenFile>> EncodeAndWrite(
 
 } // namespace
 
-DocumentsViewModel::DocumentsViewModel(slipway::RecentFiles& recentFiles, slipway::Notices& notices,
-                                       slipway::ErrorReporter& errors)
-    : m_recentFiles{recentFiles}, m_notices{notices}, m_errors{errors},
+DocumentsViewModel::DocumentsViewModel(slipway::RecentFiles& recentFiles, LanguageChoices& languages,
+                                       slipway::Notices& notices, slipway::ErrorReporter& errors)
+    : m_recentFiles{recentFiles}, m_languages{languages}, m_notices{notices}, m_errors{errors},
       m_dispatcher{winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread()},
       m_watcher{[this](const std::wstring& path, const std::optional<slipway::FileStamp>& stamp) {
                     slipway::PostToUiThread(m_dispatcher, [this, path, stamp] {
                         m_errors.Guard(ErrorContext, [&] { FileChanged(path, stamp); });
                     });
                 },
-                [this] { m_errors.ReportCurrentException(L"Watching files"); }}
+                [this] { m_errors.ReportCurrentException(L"Watching files"); }},
+      m_follower{[this](const std::wstring& path) {
+                     slipway::PostToUiThread(m_dispatcher, [this, path] {
+                         m_errors.Guard(ErrorContext, [&] { ShowLog(path); });
+                     });
+                 },
+                 [this] { m_errors.ReportCurrentException(L"Following logs"); }}
 {
 }
 
 void DocumentsViewModel::Connect(winrt::Microsoft::UI::Xaml::XamlRoot const& root,
                                  DocumentQuestions questions, std::function<void()> changed,
-                                 std::function<void()> caretMoved,
+                                 std::function<void()> caretMoved, std::function<void(int)> zoomed,
                                  std::function<void(winrt::Windows::Foundation::Point)> menuRequested)
 {
     m_root = root;
     m_questions = std::move(questions);
     m_changed = std::move(changed);
     m_caretMoved = std::move(caretMoved);
+    m_zoomed = std::move(zoomed);
     m_menuRequested = std::move(menuRequested);
     // Elements belong to one window.
     for (const DocumentRef& document : m_documents.All())
@@ -82,6 +79,7 @@ void DocumentsViewModel::Connect(winrt::Microsoft::UI::Xaml::XamlRoot const& roo
         document->editor = std::make_unique<EditorView>(*document->editor, m_root, m_errors);
         ConnectEditor(document);
     }
+    Add(std::exchange(m_waitingSession, {}));
     if (m_documents.All().empty())
     {
         AddNew();
@@ -90,6 +88,65 @@ void DocumentsViewModel::Connect(winrt::Microsoft::UI::Xaml::XamlRoot const& roo
     {
         Open(request);
     }
+    ReportChange();
+}
+
+void DocumentsViewModel::Restore(RestoredSession session)
+{
+    WI_ASSERT(!m_root);
+    m_waitingSession = std::move(session);
+}
+
+void DocumentsViewModel::Add(RestoredSession session)
+{
+    for (RestoredTab& restored : session.tabs)
+    {
+        SessionTab& tab = restored.tab;
+        const DocumentRef document = Create(tab.path);
+        document->encoding = tab.encoding;
+        document->lineEnding = tab.lineEnding;
+        document->editor->NewLines(tab.lineEnding);
+        document->chosenLanguage = tab.language;
+        if (!restored.text)
+        {
+            document->waitingPlace = tab.place;
+            continue;
+        }
+        document->stamp = tab.stamp;
+        if (tab.path.empty() && !tab.name.empty())
+        {
+            document->name = tab.name;
+        }
+        document->editor->Text(*restored.text);
+        document->editor->Place(tab.place);
+        document->hasMixedLineEndings = CountLineEndings(*restored.text).IsMixed();
+        UpdateLanguage(*document);
+        // The text is not in the file.
+        document->isFormatChanged = true;
+        document->backup = tab.backup;
+        document->backupVersion = document->editor->Version();
+        if (tab.stamp)
+        {
+            // Notices as well if the file was changed or deleted meanwhile, and then asks.
+            m_watcher.Watch(tab.path, *tab.stamp);
+        }
+    }
+    if (session.active < session.tabs.size())
+    {
+        m_documents.Activate(DocumentRef{m_documents.All()[session.active]});
+    }
+}
+
+void DocumentsViewModel::ReportChange()
+{
+    const DocumentRef document = m_documents.Active();
+    if (const auto place = std::exchange(document->waitingPlace, std::nullopt))
+    {
+        // Until it is read, this is what the session knows about it.
+        const std::optional<unsigned> codePage = document->encoding.codePage;
+        Load(document, codePage, [document, place] { document->editor->Place(*place); });
+    }
+    m_changed();
 }
 
 void DocumentsViewModel::Disconnect()
@@ -104,6 +161,7 @@ void DocumentsViewModel::Disconnect()
     m_questions = {};
     m_changed = [] {};
     m_caretMoved = [] {};
+    m_zoomed = [](int) {};
     m_menuRequested = [](auto&&) {};
 }
 
@@ -117,10 +175,28 @@ const Document& DocumentsViewModel::Active() const noexcept
     return *m_documents.Active();
 }
 
+const LanguageCatalog& DocumentsViewModel::Languages() const noexcept
+{
+    return m_languages.Catalog();
+}
+
+std::wstring DocumentsViewModel::NameForNew() const
+{
+    for (size_t number = 1;; ++number)
+    {
+        std::wstring name = CurrentTexts().untitled(number);
+        if (std::ranges::none_of(m_documents.All(),
+                                 [&name](const DocumentRef& document) { return document->name == name; }))
+        {
+            return name;
+        }
+    }
+}
+
 DocumentRef DocumentsViewModel::Create(std::wstring path)
 {
     const auto document = std::make_shared<Document>();
-    document->name = path.empty() ? CurrentTexts().untitled(++m_createdDocuments) : slipway::NameIn(path);
+    document->name = path.empty() ? NameForNew() : slipway::NameIn(path);
     document->path = std::move(path);
     document->editor = std::make_unique<EditorView>(m_root, m_errors);
     document->editor->NewLines(document->lineEnding);
@@ -134,13 +210,14 @@ void DocumentsViewModel::ConnectEditor(const DocumentRef& document)
 {
     document->editor->Connect({.modifiedChanged = [this] { m_changed(); },
                                .caretMoved = [this] { m_caretMoved(); },
+                               .zoomed = [this](int zoom) { m_zoomed(zoom); },
                                .menuRequested = [this](auto point) { m_menuRequested(point); }});
 }
 
 void DocumentsViewModel::AddNew()
 {
     Create({});
-    m_changed();
+    ReportChange();
 }
 
 void DocumentsViewModel::Open(const LaunchRequest& request)
@@ -153,50 +230,88 @@ void DocumentsViewModel::Open(const LaunchRequest& request)
     std::optional<size_t> line = request.line;
     for (const std::wstring& path : request.files)
     {
-        const auto known = std::ranges::find_if(m_documents.All(), [&path](const DocumentRef& document) {
-            return slipway::IsSamePath(document->path, path);
-        });
-        if (known != m_documents.All().end())
-        {
-            m_documents.Activate(*known);
+        OpenOne(path, [line](EditorView& editor) {
             if (line)
             {
-                m_documents.Active()->editor->GoToLine(*line);
+                editor.GoToLine(*line);
             }
+        });
+        line.reset();
+    }
+    ReportChange();
+}
+
+void DocumentsViewModel::OpenAt(const std::wstring& path, TextRange range)
+{
+    OpenOne(path, [range](EditorView& editor) {
+        const size_t start = std::min(range.start, editor.Size());
+        editor.Select({start, std::min(range.length, editor.Size() - start)});
+        editor.Focus();
+    });
+    ReportChange();
+}
+
+DocumentRef DocumentsViewModel::Find(const std::wstring& path) const
+{
+    const auto found = std::ranges::find_if(m_documents.All(), [&path](const DocumentRef& document) {
+        return slipway::IsSamePath(document->path, path);
+    });
+    return found != m_documents.All().end() && !(*found)->waitingPlace && !(*found)->isBusy ? *found
+                                                                                            : nullptr;
+}
+
+void DocumentsViewModel::OpenOne(const std::wstring& path, std::function<void(EditorView&)> loaded)
+{
+    const auto known = std::ranges::find_if(m_documents.All(), [&path](const DocumentRef& document) {
+        return slipway::IsSamePath(document->path, path);
+    });
+    if (known != m_documents.All().end())
+    {
+        const DocumentRef document = *known;
+        m_documents.Activate(document);
+        if (const auto place = std::exchange(document->waitingPlace, std::nullopt))
+        {
+            Load(document, std::nullopt, [document, place, loaded = std::move(loaded)] {
+                document->editor->Place(*place);
+                loaded(*document->editor);
+            });
         }
         else
         {
-            // The empty text that the program starts with is not needed any more.
-            const DocumentRef unused = !m_documents.All().empty() && m_documents.Active()->IsUntouched()
-                                           ? m_documents.Active()
-                                           : nullptr;
-            Load(Create(path), std::nullopt, line, [this, path] { m_recentFiles.Add(path); });
-            if (unused)
-            {
-                m_documents.Remove(unused);
-            }
+            loaded(*document->editor);
         }
-        line.reset();
+        return;
     }
-    m_changed();
+    // The empty text that the program starts with is not needed any more.
+    const DocumentRef unused =
+        !m_documents.All().empty() && m_documents.Active()->IsUntouched() ? m_documents.Active() : nullptr;
+    const DocumentRef document = Create(path);
+    Load(document, std::nullopt, [this, document, loaded = std::move(loaded)] {
+        loaded(*document->editor);
+        m_recentFiles.Add(document->path);
+    });
+    if (unused)
+    {
+        m_documents.Remove(unused);
+    }
 }
 
 void DocumentsViewModel::Activate(size_t tab)
 {
     m_documents.Activate(m_documents.All()[tab]);
-    m_changed();
+    ReportChange();
 }
 
 void DocumentsViewModel::ActivateNext()
 {
     m_documents.Activate(DocumentRef{m_documents.Next()});
-    m_changed();
+    ReportChange();
 }
 
 void DocumentsViewModel::ActivatePrevious()
 {
     m_documents.Activate(DocumentRef{m_documents.Previous()});
-    m_changed();
+    ReportChange();
 }
 
 void DocumentsViewModel::Close(size_t tab)
@@ -228,7 +343,7 @@ bool DocumentsViewModel::MayClose(std::function<void()> closeWindow)
     const DocumentRef document = *unsaved;
     // The user has to see what the question is about.
     m_documents.Activate(document);
-    m_changed();
+    ReportChange();
     const auto goOn = [this, document, closeWindow = std::move(closeWindow)] {
         Remove(document);
         closeWindow();
@@ -246,12 +361,13 @@ void DocumentsViewModel::Remove(const DocumentRef& document)
     if (!document->path.empty())
     {
         m_watcher.Forget(document->path);
+        m_follower.Forget(document->path);
     }
     if (m_documents.All().empty())
     {
         Create({});
     }
-    m_changed();
+    ReportChange();
 }
 
 void DocumentsViewModel::Show(const DocumentRef& document, LoadedDocument loaded)
@@ -263,11 +379,20 @@ void DocumentsViewModel::Show(const DocumentRef& document, LoadedDocument loaded
     document->editor->NewLines(document->lineEnding);
     document->stamp = loaded.stamp;
     document->isFormatChanged = false;
+    document->chosenLanguage = m_languages.ChosenFor(document->path);
+    UpdateLanguage(*document);
     m_watcher.Watch(document->path, loaded.stamp);
 }
 
+void DocumentsViewModel::UpdateLanguage(Document& document) const
+{
+    document.language =
+        m_languages.Find(document.chosenLanguage, document.path, document.editor->FirstCharacters());
+    document.editor->Language(document.language);
+}
+
 winrt::fire_and_forget DocumentsViewModel::Load(DocumentRef document, std::optional<unsigned> codePage,
-                                                std::optional<size_t> line, Finished loaded)
+                                                Finished loaded)
 {
     try
     {
@@ -308,11 +433,7 @@ winrt::fire_and_forget DocumentsViewModel::Load(DocumentRef document, std::optio
         if (result.HasValue())
         {
             Show(document, std::move(result).Value());
-            if (line)
-            {
-                document->editor->GoToLine(*line);
-            }
-            m_changed();
+            ReportChange();
             loaded();
             co_return;
         }
@@ -365,6 +486,10 @@ void DocumentsViewModel::SaveAs()
 
 void DocumentsViewModel::Save(const DocumentRef& document, Finished saved)
 {
+    if (document->isFollowed)
+    {
+        return;
+    }
     if (document->path.empty())
     {
         SaveAs(document, std::move(saved));
@@ -375,6 +500,10 @@ void DocumentsViewModel::Save(const DocumentRef& document, Finished saved)
 
 void DocumentsViewModel::SaveAs(const DocumentRef& document, Finished saved)
 {
+    if (document->isFollowed)
+    {
+        return;
+    }
     m_questions.savePath(*document, [this, document, saved = std::move(saved)](std::wstring path) {
         // The dialog has already asked whether the file may be replaced.
         const slipway::Result<slipway::FileStamp> existing = slipway::StampOf(path);
@@ -410,7 +539,7 @@ winrt::fire_and_forget DocumentsViewModel::Write(DocumentRef document, std::wstr
             AskAboutLoss(document, text, *firstLoss, [this, document, path, expected, saved] {
                 document->encoding = {TextEncoding::Utf8, false};
                 document->isFormatChanged = true;
-                m_changed();
+                ReportChange();
                 Write(document, path, expected, saved);
             });
             co_return;
@@ -461,8 +590,16 @@ void DocumentsViewModel::TakeSaved(const DocumentRef& document, const std::wstri
     {
         m_watcher.Forget(document->path);
     }
-    document->path = path;
-    document->name = slipway::NameIn(path);
+    if (!slipway::IsSamePath(document->path, path))
+    {
+        document->path = path;
+        document->name = slipway::NameIn(path);
+        if (!document->chosenLanguage.empty())
+        {
+            m_languages.Choose(path, document->chosenLanguage);
+        }
+        UpdateLanguage(*document);
+    }
     document->stamp = stamp;
     document->isFormatChanged = false;
     if (isTextUnchanged)
@@ -474,7 +611,7 @@ void DocumentsViewModel::TakeSaved(const DocumentRef& document, const std::wstri
         m_watcher.Watch(path, stamp);
     }
     m_recentFiles.Add(path);
-    m_changed();
+    ReportChange();
 }
 
 void DocumentsViewModel::AskAboutLoss(const DocumentRef& document, const std::string& text, size_t position,
@@ -488,11 +625,11 @@ void DocumentsViewModel::AskAboutLoss(const DocumentRef& document, const std::st
 void DocumentsViewModel::ReopenAs(unsigned codePage)
 {
     const DocumentRef document = m_documents.Active();
-    if (document->path.empty() || document->isBusy)
+    if (document->path.empty() || document->isBusy || document->isFollowed)
     {
         return;
     }
-    const auto reopen = [this, document, codePage] { Load(document, codePage, std::nullopt, [] {}); };
+    const auto reopen = [this, document, codePage] { Load(document, codePage, [] {}); };
     if (document->HasUnsavedChanges())
     {
         m_questions.reopen(*document, reopen);
@@ -506,21 +643,37 @@ void DocumentsViewModel::ReopenAs(unsigned codePage)
 void DocumentsViewModel::ConvertTo(TextEncoding encoding)
 {
     Document& document = *m_documents.Active();
-    if (document.encoding != encoding)
+    if (!document.isFollowed && document.encoding != encoding)
     {
         document.encoding = encoding;
         document.isFormatChanged = true;
-        m_changed();
+        ReportChange();
     }
 }
 
 void DocumentsViewModel::ConvertTo(LineEnding ending)
 {
     Document& document = *m_documents.Active();
+    if (document.isFollowed)
+    {
+        return;
+    }
     document.lineEnding = ending;
     document.hasMixedLineEndings = false;
     document.editor->ConvertLineEndings(ending);
-    m_changed();
+    ReportChange();
+}
+
+void DocumentsViewModel::ChooseLanguage(const std::wstring& language)
+{
+    Document& document = *m_documents.Active();
+    document.chosenLanguage = language;
+    if (!document.path.empty())
+    {
+        m_languages.Choose(document.path, language);
+    }
+    UpdateLanguage(document);
+    ReportChange();
 }
 
 void DocumentsViewModel::CheckFiles()
@@ -534,7 +687,8 @@ void DocumentsViewModel::FileChanged(const std::wstring& path, const std::option
         return slipway::IsSamePath(document->path, path);
     });
     // While the file is written, its new state is our own. The watcher learns about it afterwards.
-    if (found == m_documents.All().end() || (*found)->isBusy || (*found)->stamp == stamp)
+    if (found == m_documents.All().end() || (*found)->isBusy || (*found)->isFollowed ||
+        (*found)->stamp == stamp)
     {
         return;
     }
@@ -544,7 +698,7 @@ void DocumentsViewModel::FileChanged(const std::wstring& path, const std::option
         // Only the text is left.
         document->isFormatChanged = true;
         m_notices.Show(CurrentTexts().gone(document->name));
-        m_changed();
+        ReportChange();
         return;
     }
     if (!document->HasUnsavedChanges())
@@ -558,7 +712,7 @@ void DocumentsViewModel::FileChanged(const std::wstring& path, const std::option
     }
     document->isAsking = true;
     m_documents.Activate(document);
-    m_changed();
+    ReportChange();
     m_questions.changedOutside(
         *document,
         [document, stamp] {
@@ -571,8 +725,83 @@ void DocumentsViewModel::FileChanged(const std::wstring& path, const std::option
 
 void DocumentsViewModel::Reload(const DocumentRef& document)
 {
-    Load(document, document->encoding.codePage, std::nullopt,
+    Load(document, document->encoding.codePage,
          [this, document] { m_notices.Show(CurrentTexts().reloaded(document->name)); });
+}
+
+void DocumentsViewModel::Follow(bool isFollowed)
+{
+    const DocumentRef document = m_documents.Active();
+    if (isFollowed)
+    {
+        if (!document->CanBeFollowed())
+        {
+            return;
+        }
+        document->isFollowed = true;
+        document->editor->Lock(true);
+        m_watcher.Forget(document->path);
+        m_follower.Follow(document->path, document->encoding.codePage);
+        ReportChange();
+        return;
+    }
+    if (!document->isFollowed)
+    {
+        return;
+    }
+    document->isFollowed = false;
+    document->isFollowingDeclined = true;
+    m_follower.Forget(document->path);
+    // What was shown may be incomplete. Only the file as a whole may be edited. If it cannot be read, the
+    // text is all there is.
+    document->isFormatChanged = true;
+    Load(document, std::nullopt, [] {});
+    ReportChange();
+}
+
+void DocumentsViewModel::DeclineFollowing()
+{
+    m_documents.Active()->isFollowingDeclined = true;
+    ReportChange();
+}
+
+void DocumentsViewModel::ShowLog(const std::wstring& path)
+{
+    const auto found = std::ranges::find_if(m_documents.All(), [&path](const DocumentRef& document) {
+        return document->isFollowed && slipway::IsSamePath(document->path, path);
+    });
+    if (found == m_documents.All().end())
+    {
+        return;
+    }
+    const DocumentRef document = *found;
+    const LogUpdate update = m_follower.Take(path);
+    if (update.startsOver)
+    {
+        document->editor->Lock(false);
+        document->editor->Text({});
+        document->editor->Lock(true);
+        document->encoding = update.encoding;
+        const LineEndingCounts endings = CountLineEndings(update.text);
+        document->lineEnding = endings.MostFrequent().value_or(document->lineEnding);
+        document->hasMixedLineEndings = endings.IsMixed();
+    }
+    if (!update.text.empty())
+    {
+        document->editor->Append(update.text);
+    }
+    if (update.error)
+    {
+        const std::wstring reason = update.error->kind == slipway::FileErrorKind::Unsupported
+                                        ? std::wstring{CurrentTexts().tooLarge()}
+                                        : update.error->Message();
+        m_notices.Show(CurrentTexts().notFollowed(document->name, reason));
+    }
+    if (update.startsOver)
+    {
+        document->editor->ScrollToEnd();
+        m_changed();
+    }
 }
 
 } // namespace tystie

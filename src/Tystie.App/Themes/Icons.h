@@ -23,6 +23,17 @@ inline constexpr slipway::IconName SelectAll{L"fluent-color/scan-type"};
 inline constexpr slipway::IconName GoTo{L"fluent-color/number-symbol-square"};
 inline constexpr slipway::IconName Previous{L"custom/arrow-left"};
 inline constexpr slipway::IconName Next{L"custom/arrow-right"};
+inline constexpr slipway::IconName View{L"fluent-color/apps-list-detail"};
+inline constexpr slipway::IconName ZoomIn{L"custom/search"};
+inline constexpr slipway::IconName ZoomOut{L"custom/search"};
+inline constexpr slipway::IconName Replace{L"fluent-color/arrow-sync"};
+inline constexpr slipway::IconName Folder{L"custom/folder"};
+inline constexpr slipway::IconName SearchFolder{L"fluent-color/document-folder"};
+inline constexpr slipway::IconName FollowLog{L"fluent-color/data-line"};
+inline constexpr slipway::IconName Preview{L"fluent-color/book-open"};
+inline constexpr slipway::IconName Picture{L"fluent-color/image"};
+inline constexpr slipway::IconName PictureMissing{L"fluent-color/image-off"};
+inline constexpr slipway::IconName Compare{L"fluent-color/content-view"};
 
 } // namespace Icon
 

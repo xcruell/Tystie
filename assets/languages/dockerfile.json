@@ -1,0 +1,9 @@
+{
+    "name": "Dockerfile",
+    "lexer": "bash",
+    "extensions": ["dockerfile", "containerfile"],
+    "fileNames": ["Dockerfile", "Containerfile"],
+    "keywords": [
+        "FROM RUN CMD LABEL MAINTAINER EXPOSE ENV ADD COPY ENTRYPOINT VOLUME USER WORKDIR ARG ONBUILD STOPSIGNAL HEALTHCHECK SHELL AS from run cmd label maintainer expose env add copy entrypoint volume user workdir arg onbuild stopsignal healthcheck shell as"
+    ]
+}

@@ -1,0 +1,8 @@
+{
+    // Comments are allowed here
+    "name": "Tystie",
+    "version": 1.5e3,
+    "isFree": true,
+    "nothing": null,
+    "list": ["a\n", { "b": -2 }] /* and here */
+}

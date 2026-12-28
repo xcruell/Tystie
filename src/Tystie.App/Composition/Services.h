@@ -1,10 +1,9 @@
 #pragma once
 
-#include "ProgramVersion.h"
+#include "Composition/UserSettings.h"
 #include "Slipway.Core/Platform/Logger.h"
 #include "Slipway.Core/Platform/PlatformCapabilities.h"
 #include "Slipway.Core/Platform/ShellThread.h"
-#include "Slipway.Core/Settings/SettingsFile.h"
 #include "Slipway.Core/Shell/FileChooser.h"
 #include "Slipway.Core/Themes/DesktopWallpaper.h"
 #include "Slipway.Core/Updates/UpdateService.h"
@@ -12,7 +11,6 @@
 #include "Slipway/Composition/ErrorReporter.h"
 #include "Slipway/Composition/LanguageChange.h"
 #include "Slipway/Composition/RecentFiles.h"
-#include "Slipway/Composition/UserSettings.h"
 #include "Slipway/Controls/CollapsibleSections.h"
 #include "Slipway/Controls/Dialog.h"
 #include "Slipway/Controls/Notices.h"
@@ -22,32 +20,14 @@
 #include "Slipway/Themes/ThemeService.h"
 #include "Slipway/Updates/UpdateViewModel.h"
 #include "ViewModels/DocumentsViewModel.h"
+#include "ViewModels/CompareViewModel.h"
+#include "ViewModels/FolderSearchViewModel.h"
+#include "ViewModels/PreviewViewModel.h"
+#include "ViewModels/SearchViewModel.h"
+#include "ViewModels/SessionViewModel.h"
 
 namespace tystie
 {
-
-// The only place with the name of the program.
-inline constexpr slipway::ProgramIdentity Identity{L"Tystie", L"xcruell/Tystie"};
-
-inline constexpr const wchar_t* Version = L"" TYSTIE_VERSION_TEXT;
-
-struct Settings
-{
-    slipway::Settings shared;
-};
-
-class SettingsStore
-{
-public:
-    [[nodiscard]] slipway::Result<Settings> Load() const;
-    [[nodiscard]] std::optional<slipway::FileError> Save(const Settings& settings,
-                                                         const Settings* previous) const;
-
-private:
-    slipway::SettingsFile m_file{slipway::SettingsFilePath(Identity), Identity};
-};
-
-using UserSettings = slipway::StoredSettings<SettingsStore, Settings>;
 
 // Everything that lives as long as the program, in the order of the dependencies.
 struct Services
@@ -77,7 +57,14 @@ struct Services
     slipway::UpdateService updateService{Identity, internetThread, files, slipway::UpdateDirectory(Identity)};
     slipway::UpdateViewModel updates{Identity, slipway::VersionNumber::Parse(Version).value(), updateService,
                                      errors};
-    DocumentsViewModel documents{recentFiles, notices, errors};
+    LanguageCatalog catalog{AssetDirectory()};
+    LanguageChoices languages{catalog, settings};
+    DocumentsViewModel documents{recentFiles, languages, notices, errors};
+    SearchViewModel search{documents, notices, errors};
+    FolderSearchViewModel folderSearch{documents, errors};
+    CompareViewModel compare{notices, errors};
+    PreviewViewModel preview{documents, settings, errors};
+    SessionViewModel session{slipway::LocalDataDirectory(Identity) / L"session", documents, notices, errors};
 };
 
 } // namespace tystie

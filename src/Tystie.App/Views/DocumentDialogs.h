@@ -6,10 +6,11 @@
 namespace tystie
 {
 
-// Asks the user what DocumentsViewModel cannot decide, in dialogs that belong to owner.
+// Asks the user what DocumentsViewModel cannot decide, in dialogs that belong to owner. compare shows the
+// active document beside its file.
 [[nodiscard]] DocumentQuestions CreateDocumentQuestions(
-    winrt::Microsoft::UI::Xaml::FrameworkElement const& owner, slipway::DialogQueue& dialogs,
-    slipway::ErrorReporter& errors);
+    winrt::Microsoft::UI::Xaml::FrameworkElement const& owner, std::function<void()> compare,
+    slipway::DialogQueue& dialogs, slipway::ErrorReporter& errors);
 
 // chosen gets the paths. Nothing happens if the user cancels.
 winrt::fire_and_forget ChooseFiles(winrt::Microsoft::UI::WindowId window,

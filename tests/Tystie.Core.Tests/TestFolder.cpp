@@ -1,6 +1,7 @@
 #include "TestFolder.h"
 
 #include <format>
+#include <fstream>
 #include <string>
 
 #include <Windows.h>
@@ -39,6 +40,20 @@ TestFolder::~TestFolder()
 const std::filesystem::path& TestFolder::Path() const noexcept
 {
     return m_path;
+}
+
+void Put(const std::filesystem::path& path, std::string_view bytes)
+{
+    std::ofstream file{path, std::ios::binary};
+    file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    Microsoft::VisualStudio::CppUnitTestFramework::Assert::IsTrue(file.good());
+}
+
+std::string Get(const std::filesystem::path& path)
+{
+    std::ifstream file{path, std::ios::binary};
+    Microsoft::VisualStudio::CppUnitTestFramework::Assert::IsTrue(file.good());
+    return {std::istreambuf_iterator{file}, {}};
 }
 
 } // namespace tystie::tests

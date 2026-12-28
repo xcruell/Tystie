@@ -1,0 +1,30 @@
+{
+    "dark": {
+        "keyword": "#B99EFD",
+        "type": "#2CCFD7",
+        "function": "#E1C15D",
+        "string": "#79CE8C",
+        "number": "#F5A166",
+        "preprocessor": "#F096CA",
+        "tag": "#FD959E",
+        "attribute": "#7DBDFE",
+        "comment": "#A8A4B7",
+        "operator": "#BEBBC9",
+        "warning": "#E9B452",
+        "error": "#FF8179"
+    },
+    "light": {
+        "keyword": "#6D4AB1",
+        "type": "#006A6E",
+        "function": "#725C05",
+        "string": "#066E31",
+        "number": "#944C06",
+        "preprocessor": "#993D76",
+        "tag": "#A33949",
+        "attribute": "#0361A7",
+        "comment": "#615D6E",
+        "operator": "#4E4B57",
+        "warning": "#7D5806",
+        "error": "#B12C2E"
+    }
+}

@@ -1,0 +1,10 @@
+{
+    "name": "C#",
+    "lexer": "cpp",
+    "extensions": ["cs", "csx", "cake"],
+    "properties": ["lexer.cpp.triplequoted.strings=1"],
+    "keywords": [
+        "abstract and as async await base break case catch checked class const continue default delegate do else enum event explicit extern false field file finally fixed for foreach from get global goto group if implicit in init interface internal into is join let lock nameof namespace new not null on operator or orderby out override params partial private protected public readonly record ref required return scoped sealed select set sizeof stackalloc static struct switch this throw true try typeof unchecked unsafe using value var virtual volatile when where while with yield",
+        "bool byte char decimal double dynamic float int long nint nuint object sbyte short string uint ulong ushort void Action DateTime Dictionary Exception Func Guid HashSet IEnumerable List Task TimeSpan"
+    ]
+}

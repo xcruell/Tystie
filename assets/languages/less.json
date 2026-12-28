@@ -1,0 +1,6 @@
+{
+    "name": "Less",
+    "lexer": "css",
+    "extensions": ["less"],
+    "properties": ["lexer.css.less.language=1"]
+}

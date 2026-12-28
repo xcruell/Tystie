@@ -7,9 +7,18 @@
 #include "Composition/Services.h"
 #include "Slipway/Commands/WindowCommands.h"
 #include "Slipway/Controls/CommandMenu.h"
+#include "Slipway/Controls/SplitPanes.h"
 #include "Slipway/Controls/TabStrip.h"
 #include "Slipway/Themes/DesktopGlass.h"
 #include "Slipway/Window/WindowFrame.h"
+#include "Editor/ColorSwatches.h"
+#include "Views/ComparePage.h"
+#include "Views/CompareSources.h"
+#include "Views/FindBar.h"
+#include "Views/FolderSearchPanel.h"
+#include "Views/FollowBar.h"
+#include "Views/MarkdownView.h"
+#include "Views/MatchMarks.h"
 #include "Views/SettingsPage.h"
 #include "Views/StatusBar.h"
 
@@ -40,11 +49,18 @@ private:
     void AcceptFiles();
     void Finish();
     void AddCommands();
+    void AddSearchCommands();
+    void AddFollowCommand();
+    void AddViewCommands();
+    // Once for each time that such a text appears.
+    void ReportMissingWrap();
+    void Zoom(int zoom);
     void ShowMenu();
     void ShowEditorMenu(Windows::Foundation::Point position);
     // The commands with these names, in this order. An empty name stands for a line.
     void AddToMenu(slipway::CommandMenu& menu, std::initializer_list<const wchar_t*> names) const;
     void AddRecentFiles(slipway::CommandMenu& menu) const;
+    void AddViewOptions(slipway::CommandMenu& menu) const;
     void SearchCommands();
     void ToggleSettings();
     // Shows the active document and its state.
@@ -52,16 +68,44 @@ private:
     void Paint();
     void OpenFiles();
     void GoToLine();
+    void Find(bool canReplace);
+    void FindInFolder();
+    void ShowComparison();
+    // Settings or a comparison. Without content, the text comes back.
+    void ShowPage(Microsoft::UI::Xaml::FrameworkElement const& content);
+    void ClosePages();
+    [[nodiscard]] tystie::SyntaxPalette ReadPalette();
+    void ShowMatches();
+    // Only while there is nothing but an empty text.
+    void UpdateStartPage();
+    void UpdateSwatches();
+    void TogglePreview();
+    // Shows or hides it, depending on the active document.
+    void UpdatePreview();
 
     tystie::Services& m_services;
     std::function<void()> m_changeLanguage;
     std::optional<Takeover> m_takeover;
     bool m_isReplaced{};
+    // Although the user wants to wrap.
+    bool m_isUnwrapped{};
     std::unique_ptr<slipway::WindowFrame> m_frame;
     com_ptr<slipway::DesktopGlass> m_glass;
     std::unique_ptr<slipway::WindowCommands> m_commands;
     std::unique_ptr<slipway::TabStrip> m_tabs;
     std::unique_ptr<tystie::StatusBar> m_statusBar;
+    std::unique_ptr<tystie::FollowBar> m_followBar;
+    std::unique_ptr<tystie::FindBar> m_findBar;
+    std::unique_ptr<tystie::FolderSearchPanel> m_folderSearch;
+    std::unique_ptr<tystie::CompareSources> m_compareSources;
+    std::unique_ptr<tystie::ComparePage> m_comparePage;
+    std::unique_ptr<tystie::ColorSwatches> m_swatches;
+    std::unique_ptr<slipway::SplitPanes> m_panes;
+    // Only while it is visible.
+    std::unique_ptr<tystie::MarkdownView> m_preview;
+    tystie::MatchMarks m_marks;
+    // What m_marks shows.
+    std::shared_ptr<const tystie::SearchViewModel::Matches> m_shownMatches;
     // Only while the settings are visible.
     std::unique_ptr<tystie::SettingsPage> m_settingsPage;
 };

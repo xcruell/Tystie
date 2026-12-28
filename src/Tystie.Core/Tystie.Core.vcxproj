@@ -20,7 +20,8 @@
   <Import Project="$(SlipwayFolder)Cpp.Common.props" />
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(RepoRoot)external\PCRE2;$(RepoRoot)external\md4c;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PCRE2_CODE_UNIT_WIDTH=8;PCRE2_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -29,6 +30,18 @@
   <ItemGroup>
     <ClInclude Include="**\*.h" />
     <ClCompile Include="**\*.cpp" />
+  </ItemGroup>
+  <!-- Code of others, which stays as it is and has its own idea of warnings. Always optimized, because searching would
+       be too slow without. -->
+  <ItemGroup>
+    <ClCompile Include="$(RepoRoot)external\PCRE2\*.c;$(RepoRoot)external\md4c\*.c">
+      <PreprocessorDefinitions>HAVE_CONFIG_H;SUPPORT_PCRE2_8;SUPPORT_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+      <Optimization>MaxSpeed</Optimization>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
   </ItemGroup>
   <Import Project="$(SlipwayFolder)src\Slipway.Core\Slipway.Core.vcxitems" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

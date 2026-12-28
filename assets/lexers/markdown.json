@@ -1,0 +1,9 @@
+{
+    "type": "2 3",
+    "attribute": "4 5",
+    "keyword": "6 7 8 9 10 11",
+    "operator": "12 13 14 17",
+    "comment": "15 16",
+    "tag": "18",
+    "string": "19 20 21"
+}

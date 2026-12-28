@@ -1,0 +1,8 @@
+{
+    "name": "JSON",
+    "lexer": "json",
+    "extensions": ["json", "jsonc", "json5", "geojson", "topojson", "webmanifest", "map", "mcmeta", "ipynb", "code-workspace", "har", "avsc"],
+    "fileNames": [".babelrc", ".eslintrc", ".prettierrc", "composer.lock"],
+    "properties": ["lexer.json.allow.comments=1", "lexer.json.escape.sequence=1"],
+    "keywords": ["true false null"]
+}

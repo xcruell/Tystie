@@ -2,7 +2,7 @@
 
 #include "Slipway/Composition/ErrorReporter.h"
 #include "Slipway/Themes/IconProvider.h"
-#include "ViewModels/DocumentsViewModel.h"
+#include "ViewModels/PreviewViewModel.h"
 
 namespace tystie
 {
@@ -11,7 +11,8 @@ namespace tystie
 class StatusBar
 {
 public:
-    StatusBar(DocumentsViewModel& documents, std::function<void()> goToLine, slipway::IconProvider& icons,
+    StatusBar(DocumentsViewModel& documents, const PreviewViewModel& preview, std::function<void()> goToLine,
+              std::function<void()> togglePreview, slipway::IconProvider& icons,
               slipway::ErrorReporter& errors);
     StatusBar(const StatusBar&) = delete;
     StatusBar& operator=(const StatusBar&) = delete;
@@ -29,13 +30,18 @@ private:
     [[nodiscard]] Field AddField(int column, const wchar_t* name, std::function<void()> click);
     static void Show(const Field& field, std::wstring_view text);
     void ShowEncodings() const;
+    void ShowLanguages() const;
     void ShowLineEndings() const;
 
     DocumentsViewModel& m_documents;
+    const PreviewViewModel& m_preview;
     slipway::IconProvider& m_icons;
     slipway::ErrorReporter& m_errors;
     winrt::Microsoft::UI::Xaml::Controls::Grid m_bar;
     Field m_place;
+    // Only for a text that has one.
+    Field m_previewSwitch;
+    Field m_language;
     Field m_lineEnding;
     Field m_encoding;
 };

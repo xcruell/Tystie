@@ -2,6 +2,7 @@
 #include "App.xaml.h"
 
 #include "Slipway/Composition/ProgramLanguage.h"
+#include "Slipway/Updates/UpdateInstallation.h"
 
 namespace winrt::Tystie::implementation
 {
@@ -24,17 +25,32 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&)
     {
         // Until the settings are read. If that fails, the message is at least in the language of Windows.
         slipway::ApplyLanguage({});
-        const tystie::LaunchRequest request = tystie::LaunchRequest::Parse(GetCommandLineW());
-        if (m_instance.HandOver(request.ToMessage()))
+        const auto options = slipway::StartOptions::Parse(GetCommandLineW());
+        // The new version that installs itself runs beside the old one.
+        if (!options.installation)
+        {
+            m_instance.emplace(tystie::Identity.name);
+        }
+        const tystie::LaunchRequest request = options.BelongsToUpdate()
+                                                  ? tystie::LaunchRequest{}
+                                                  : tystie::LaunchRequest::Parse(GetCommandLineW());
+        if (m_instance && m_instance->HandOver(request.ToMessage()))
         {
             Exit();
             return;
         }
         m_services = std::make_unique<tystie::Services>();
         slipway::ApplyLanguage(m_services->settings.Current().shared.language);
+        if (slipway::ContinueUpdate(
+                {tystie::Identity, m_services->internetThread, m_services->files, m_services->errors, {}},
+                options, m_services->updates, [strong = get_strong()] { strong->Exit(); }))
+        {
+            return;
+        }
         OpenWindow(std::nullopt);
-        m_instance.Receive([this](std::vector<std::wstring> message) { Receive(std::move(message)); },
-                           [this] { m_services->errors.ReportCurrentException(L"Another start"); });
+        m_instance->Receive([this](std::vector<std::wstring> message) { Receive(std::move(message)); },
+                            [this] { m_services->errors.ReportCurrentException(L"Another start"); });
+        m_services->session.Restore();
         m_services->documents.Open(request);
         m_services->logger.Write(
             slipway::LogLevel::Info, L"Startup",

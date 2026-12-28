@@ -1,0 +1,6 @@
+{
+    "name": "INI",
+    "lexer": "props",
+    "extensions": ["ini", "inf", "cfg", "conf", "cnf", "reg", "desktop", "url", "editorconfig", "gitconfig", "gitmodules"],
+    "fileNames": [".npmrc"]
+}

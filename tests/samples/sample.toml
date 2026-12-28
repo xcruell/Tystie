@@ -1,0 +1,13 @@
+# A comment
+title = "Tystie"
+count = 1_000
+enabled = true
+date = 2026-12-28T10:00:00Z
+
+[package.metadata]
+names = ["a", 'b']
+text = """
+Several lines"""
+
+[[points]]
+x = 1.5

@@ -21,7 +21,8 @@ private:
     // Another start has handed over its files.
     void Receive(std::vector<std::wstring> message);
 
-    slipway::SingleInstance m_instance{tystie::Identity.name};
+    // Empty while this version installs itself.
+    std::optional<slipway::SingleInstance> m_instance;
     // Outlives the window.
     std::unique_ptr<tystie::Services> m_services;
     com_ptr<MainWindow> m_window;

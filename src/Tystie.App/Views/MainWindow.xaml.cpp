@@ -5,8 +5,10 @@
 #endif
 
 #include "Language/Texts.h"
+#include "Slipway.Core/Platform/Utf8.h"
 #include "Slipway.Core/Language/Language.h"
 #include "Slipway/Controls/CommandSearch.h"
+#include "Slipway/Controls/StartPage.h"
 #include "Slipway/Settings/Welcome.h"
 #include "Themes/Icons.h"
 #include "Views/DocumentDialogs.h"
@@ -60,7 +62,8 @@ void MainWindow::ConnectWindow()
     TitleBarView().Logo(m_services.icons.Get(Icon::Tystie));
     m_frame->AskBeforeClosing([weakSelf = get_weak()] {
         const auto self = weakSelf.get();
-        return !self || self->m_services.documents.MayClose([weakSelf] {
+        // Usually nothing has to be asked, because everything comes back at the next start.
+        return !self || self->m_services.session.SaveNow() || self->m_services.documents.MayClose([weakSelf] {
             if (const auto window = weakSelf.get();
                 window && window->m_services.documents.MayClose([weakSelf] {
                     if (const auto again = weakSelf.get())
@@ -73,8 +76,6 @@ void MainWindow::ConnectWindow()
             }
         });
     });
-    WindowSurface().ActualThemeChanged(m_services.errors.Handler(
-        get_weak(), L"Theme", [](MainWindow& self, auto&&, auto&&) { self.Paint(); }));
     Activated([weakSelf = get_weak()](auto&&, WindowActivatedEventArgs const& args) {
         const auto self = weakSelf.get();
         if (!self)
@@ -104,15 +105,23 @@ void MainWindow::ConnectDocuments()
                                    .openNew = [&documents] { documents.AddNew(); }},
         m_services.icons, m_services.errors);
     TitleBarView().Center(m_tabs->Element());
+    const auto togglePreview = [weakSelf = get_weak()] {
+        if (const auto self = weakSelf.get())
+        {
+            self->TogglePreview();
+        }
+    };
+    m_panes = std::make_unique<slipway::SplitPanes>(std::vector<Controls::Grid>{TextAndPreview()},
+                                                    m_services.settings, m_services.errors);
     m_statusBar = std::make_unique<tystie::StatusBar>(
-        documents,
+        documents, m_services.preview,
         [weakSelf = get_weak()] {
             if (const auto self = weakSelf.get())
             {
                 self->GoToLine();
             }
         },
-        m_services.icons, m_services.errors);
+        togglePreview, m_services.icons, m_services.errors);
     StatusBarHost().Child(m_statusBar->Element());
     const auto withSelf = [weakSelf = get_weak()](auto action) {
         return [weakSelf, action](auto... values) {
@@ -122,13 +131,75 @@ void MainWindow::ConnectDocuments()
             }
         };
     };
+    m_compareSources = std::make_unique<tystie::CompareSources>(
+        documents, m_services.compare, m_services.chooser, DispatcherQueue(),
+        withSelf([](MainWindow& self) { self.ShowComparison(); }), m_services.errors);
     documents.Connect(
         WindowSurface().XamlRoot(),
-        tystie::CreateDocumentQuestions(WindowSurface(), m_services.dialogs, m_services.errors),
-        withSelf([](MainWindow& self) { self.Update(); }),
-        withSelf([](MainWindow& self) { self.m_statusBar->Update(); }),
+        tystie::CreateDocumentQuestions(
+            WindowSurface(), withSelf([](MainWindow& self) { self.m_compareSources->CompareWithSaved(); }),
+            m_services.dialogs, m_services.errors),
+        withSelf([](MainWindow& self) { self.Update(); }), withSelf([](MainWindow& self) {
+            self.m_statusBar->Update();
+            self.m_followBar->Update();
+            self.UpdateSwatches();
+            self.m_services.search.Check();
+            self.m_services.preview.Check();
+            if (self.m_preview)
+            {
+                self.m_preview->Follow();
+            }
+        }),
+        withSelf([](MainWindow& self, int zoom) { self.Zoom(zoom); }),
         withSelf([](MainWindow& self, Windows::Foundation::Point point) { self.ShowEditorMenu(point); }));
+    m_followBar = std::make_unique<tystie::FollowBar>(documents, m_services.icons, m_services.errors);
+    FollowBarHost().Child(m_followBar->Element());
+    m_findBar = std::make_unique<tystie::FindBar>(
+        m_services.search, [&documents] { documents.Active().editor->Focus(); }, m_services.icons,
+        m_services.errors);
+    FindBarHost().Child(m_findBar->Element());
+    m_folderSearch = std::make_unique<tystie::FolderSearchPanel>(
+        m_services.folderSearch, [&documents] { documents.Active().editor->Focus(); },
+        tystie::FolderSearchPanel::Environment{.chooser = m_services.chooser,
+                                               .dialogs = m_services.dialogs,
+                                               .scrolling = m_services.scrolling,
+                                               .icons = m_services.icons,
+                                               .errors = m_services.errors});
+    FolderSearchHost().Child(m_folderSearch->Element());
+    m_swatches = std::make_unique<tystie::ColorSwatches>(m_services.errors);
+    SwatchesHost().Child(m_swatches->Element());
+    MarksHost().Child(m_marks.Element());
+    m_services.preview.Connect(withSelf([](MainWindow& self) {
+        if (self.m_preview)
+        {
+            self.m_preview->Update();
+        }
+    }));
     Update();
+    // Not earlier: The theme can change while the window is loading, and then there is no document yet.
+    WindowSurface().ActualThemeChanged(m_services.errors.Handler(
+        get_weak(), L"Theme", [](MainWindow& self, auto&&, auto&&) { self.Paint(); }));
+    m_services.search.Connect(withSelf([](MainWindow& self) { self.ShowMatches(); }));
+}
+
+void MainWindow::UpdateSwatches()
+{
+    const tystie::Document& document = m_services.documents.Active();
+    m_swatches->Show(m_services.settings.Current().view.showsColors ? document.editor.get() : nullptr);
+}
+
+void MainWindow::ShowMatches()
+{
+    m_findBar->Update();
+    const tystie::SearchViewModel& search = m_services.search;
+    const auto matches = search.IsOpen() ? search.Found() : nullptr;
+    if (matches == m_shownMatches)
+    {
+        return;
+    }
+    m_shownMatches = matches;
+    m_marks.Show(matches ? m_services.documents.Active().editor->PlacesOf(*matches, tystie::MatchMarks::Most)
+                         : std::vector<double>{});
 }
 
 void MainWindow::AcceptFiles()
@@ -181,6 +252,9 @@ MainWindow::Takeover MainWindow::HandOver(std::function<void()> arrived)
 {
     m_isReplaced = true;
     m_frame->SkipAnimations(true);
+    m_services.search.Disconnect();
+    m_services.preview.Disconnect();
+    m_services.folderSearch.Stop();
     m_services.documents.Disconnect();
     return {m_frame->Place(), std::move(arrived), m_settingsPage != nullptr};
 }
@@ -194,11 +268,17 @@ void MainWindow::Finish()
 {
     m_services.errors.Guard(L"Glass", [&] { m_glass->Disconnect(); });
     m_settingsPage.reset();
+    m_comparePage.reset();
+    m_preview.reset();
+    m_folderSearch.reset();
     m_commands.reset();
     if (m_isReplaced)
     {
         return;
     }
+    m_services.search.Disconnect();
+    m_services.preview.Disconnect();
+    m_services.folderSearch.Stop();
     m_services.documents.Disconnect();
     m_services.dialogs.Clear();
     m_services.errors.Guard(L"Notices", [&] { m_services.notices.Disconnect(); });
@@ -207,6 +287,7 @@ void MainWindow::Finish()
             [&](tystie::Settings& settings) { settings.shared.window = m_frame->Position(); });
     });
     m_services.errors.Guard(L"Settings", [&] { m_services.settings.SaveNow(); });
+    m_services.errors.Guard(L"Update", [&] { m_services.updates.InstallAfterClosing(); });
     m_services.logger.Write(slipway::LogLevel::Info, L"Main window", L"Window closed");
 }
 
@@ -261,10 +342,13 @@ void MainWindow::AddCommands()
         [](MainWindow& self) { self.m_services.documents.AddNew(); });
     add(L"open", texts.open(), Icon::Open, slipway::Shortcut{VirtualKey::O, Control},
         [](MainWindow& self) { self.OpenFiles(); });
-    add(L"save", common.save(), Icon::Save, slipway::Shortcut{VirtualKey::S, Control},
-        [](MainWindow& self) { self.m_services.documents.Save(); });
-    add(L"saveAs", texts.saveAs(), Icon::SaveAs, slipway::Shortcut{VirtualKey::S, Control | Shift},
-        [](MainWindow& self) { self.m_services.documents.SaveAs(); });
+    const auto isEditable = [this] { return !m_services.documents.Active().isFollowed; };
+    add(
+        L"save", common.save(), Icon::Save, slipway::Shortcut{VirtualKey::S, Control},
+        [](MainWindow& self) { self.m_services.documents.Save(); }, isEditable);
+    add(
+        L"saveAs", texts.saveAs(), Icon::SaveAs, slipway::Shortcut{VirtualKey::S, Control | Shift},
+        [](MainWindow& self) { self.m_services.documents.SaveAs(); }, isEditable);
     add(L"closeTab", common.closeTab(), Icon::CloseTab, slipway::Shortcut{VirtualKey::W, Control},
         [](MainWindow& self) { self.m_services.documents.CloseActive(); });
     const auto hasSeveralTabs = [this] { return m_services.documents.All().HasSeveral(); };
@@ -290,6 +374,172 @@ void MainWindow::AddCommands()
     add(
         L"settings", common.settings(), Icon::Settings, std::nullopt,
         [](MainWindow& self) { self.ToggleSettings(); }, [] { return true; }, SettingsButton());
+    AddSearchCommands();
+    AddFollowCommand();
+    m_commands->Add({.id = slipway::CommandName{L"preview"},
+                     .name = texts.preview(),
+                     .shortcut = slipway::Shortcut{VirtualKey::V, Control | Shift},
+                     .canExecute = [&preview = m_services.preview] { return preview.IsAvailable(); },
+                     .execute =
+                         [weakSelf = get_weak()] {
+                             if (const auto self = weakSelf.get())
+                             {
+                                 self->TogglePreview();
+                             }
+                         },
+                     .isChecked = [&preview = m_services.preview] { return preview.IsVisible(); },
+                     .icon = Icon::Preview});
+    AddViewCommands();
+}
+
+void MainWindow::AddFollowCommand()
+{
+    auto& documents = m_services.documents;
+    m_commands->Add(
+        {.id = slipway::CommandName{L"followLive"},
+         .name = tystie::CurrentTexts().followLive(),
+         .canExecute =
+             [&documents] { return documents.Active().isFollowed || documents.Active().CanBeFollowed(); },
+         .execute = [&documents] { documents.Follow(!documents.Active().isFollowed); },
+         .isChecked = [&documents] { return documents.Active().isFollowed; },
+         .icon = Icon::FollowLog});
+}
+
+void MainWindow::AddSearchCommands()
+{
+    using Windows::System::VirtualKey;
+    using Windows::System::VirtualKeyModifiers;
+    const auto add = [this](const wchar_t* id, const wchar_t* name, slipway::IconName icon,
+                            slipway::Shortcut shortcut, auto execute) {
+        m_commands->Add({.id = slipway::CommandName{id},
+                         .name = name,
+                         .shortcut = std::move(shortcut),
+                         .canExecute = [] { return true; },
+                         .execute =
+                             [weakSelf = get_weak(), execute] {
+                                 if (const auto self = weakSelf.get())
+                                 {
+                                     execute(*self);
+                                 }
+                             },
+                         .isChecked = [] { return false; },
+                         .icon = icon});
+    };
+    const tystie::Texts& texts = tystie::CurrentTexts();
+    add(L"find", texts.find(), Icon::Search, {VirtualKey::F, VirtualKeyModifiers::Control},
+        [](MainWindow& self) { self.Find(false); });
+    add(L"replace", texts.replace(), Icon::Replace, {VirtualKey::H, VirtualKeyModifiers::Control},
+        [](MainWindow& self) { self.Find(true); });
+    add(L"findInFolder", texts.findInFolder(), Icon::SearchFolder,
+        {VirtualKey::F, VirtualKeyModifiers::Control | VirtualKeyModifiers::Shift},
+        [](MainWindow& self) { self.FindInFolder(); });
+    add(L"findNext", texts.findNext(), Icon::Next, {VirtualKey::F3},
+        [](MainWindow& self) { self.m_services.search.SelectNext(); });
+    add(L"findPrevious", texts.findPrevious(), Icon::Previous, {VirtualKey::F3, VirtualKeyModifiers::Shift},
+        [](MainWindow& self) { self.m_services.search.SelectPrevious(); });
+}
+
+void MainWindow::Find(bool canReplace)
+{
+    if (m_settingsPage || m_comparePage)
+    {
+        ClosePages();
+        Update();
+    }
+    m_findBar->Show(canReplace);
+}
+
+void MainWindow::FindInFolder()
+{
+    if (m_settingsPage || m_comparePage)
+    {
+        ClosePages();
+        Update();
+    }
+    const tystie::Document& document = m_services.documents.Active();
+    // More than a few words are not meant to be found.
+    constexpr size_t LongestText = 200;
+    const tystie::TextRange selection = document.editor->Selection();
+    std::wstring text;
+    if (selection.length <= LongestText)
+    {
+        text = slipway::FromUtf8(document.editor->Text(selection)).value();
+        text.resize(std::min(text.size(), text.find_first_of(L"\r\n")));
+    }
+    m_folderSearch->Show(text, document.path.empty()
+                                   ? std::wstring{}
+                                   : std::filesystem::path{document.path}.parent_path().wstring());
+}
+
+void MainWindow::AddViewCommands()
+{
+    using tystie::ViewSettings;
+    using Windows::System::VirtualKey;
+    using Windows::System::VirtualKeyModifiers;
+    const auto add = [this](
+                         const wchar_t* id, const wchar_t* name, slipway::IconName icon,
+                         std::optional<slipway::Shortcut> shortcut, auto execute,
+                         std::function<bool()> isChecked = [] { return false; }) {
+        m_commands->Add({.id = slipway::CommandName{id},
+                         .name = name,
+                         .shortcut = std::move(shortcut),
+                         .canExecute = [] { return true; },
+                         .execute =
+                             [weakSelf = get_weak(), execute] {
+                                 if (const auto self = weakSelf.get())
+                                 {
+                                     execute(*self);
+                                 }
+                             },
+                         .isChecked = std::move(isChecked),
+                         .icon = icon});
+    };
+    const auto addSwitch = [&](const wchar_t* id, const wchar_t* name, bool ViewSettings::* value,
+                               std::optional<slipway::Shortcut> shortcut = std::nullopt) {
+        auto& settings = m_services.settings;
+        add(
+            id, name, Icon::View, std::move(shortcut),
+            [value](MainWindow& self) {
+                self.m_services.settings.Change(
+                    [value](tystie::Settings& all) { all.view.*value = !(all.view.*value); });
+                self.Paint();
+                self.UpdateSwatches();
+                self.ReportMissingWrap();
+            },
+            [&settings, value] { return settings.Current().view.*value; });
+    };
+    const tystie::Texts& texts = tystie::CurrentTexts();
+    addSwitch(L"lineNumbers", texts.lineNumbers(), &ViewSettings::showsLineNumbers);
+    addSwitch(L"folding", texts.folding(), &ViewSettings::folds);
+    addSwitch(L"matchBraces", texts.matchBraces(), &ViewSettings::matchesBraces);
+    addSwitch(L"colorCodes", texts.colorCodes(), &ViewSettings::showsColors);
+    addSwitch(L"wordWrap", texts.wordWrap(), &ViewSettings::wraps,
+              slipway::Shortcut{VirtualKey::Z, VirtualKeyModifiers::Menu});
+    add(L"foldAll", texts.foldAll(), Icon::View, std::nullopt,
+        [](MainWindow& self) { self.m_services.documents.Active().editor->FoldAll(true); });
+    add(L"unfoldAll", texts.unfoldAll(), Icon::View, std::nullopt,
+        [](MainWindow& self) { self.m_services.documents.Active().editor->FoldAll(false); });
+    const auto addZoom = [&](const wchar_t* id, const wchar_t* name, slipway::IconName icon, int key,
+                             int step) {
+        add(id, name, icon, slipway::Shortcut{static_cast<VirtualKey>(key), VirtualKeyModifiers::Control},
+            [step](MainWindow& self) {
+                self.Zoom(step == 0 ? 0 : self.m_services.settings.Current().view.zoom + step);
+            });
+    };
+    addZoom(L"zoomIn", texts.zoomIn(), Icon::ZoomIn, VK_OEM_PLUS, 1);
+    addZoom(L"zoomOut", texts.zoomOut(), Icon::ZoomOut, VK_OEM_MINUS, -1);
+    addZoom(L"resetZoom", texts.resetZoom(), Icon::Undo, '0', 0);
+}
+
+void MainWindow::Zoom(int zoom)
+{
+    using tystie::ViewSettings;
+    const int allowed = std::clamp(zoom, ViewSettings::LeastZoom, ViewSettings::MostZoom);
+    if (allowed != m_services.settings.Current().view.zoom)
+    {
+        m_services.settings.Change([allowed](tystie::Settings& all) { all.view.zoom = allowed; });
+        Paint();
+    }
 }
 
 void MainWindow::AddToMenu(slipway::CommandMenu& menu, std::initializer_list<const wchar_t*> names) const
@@ -315,8 +565,12 @@ void MainWindow::ShowMenu()
     slipway::CommandMenu menu{m_services.icons, m_services.errors};
     AddToMenu(menu, {L"newFile", L"open"});
     AddRecentFiles(menu);
-    AddToMenu(menu, {L"save", L"saveAs", L"closeTab", L"", L"undo", L"redo", L"goToLine", L"",
-                     L"commandSearch", L"settings"});
+    AddToMenu(menu, {L"save", L"saveAs", L"closeTab", L"", L"undo", L"redo", L"", L"find", L"replace",
+                     L"findInFolder", L"goToLine", L"", L"followLive", L"preview"});
+    m_compareSources->AddTo(menu);
+    menu.AddSeparator();
+    AddViewOptions(menu);
+    AddToMenu(menu, {L"commandSearch", L"settings"});
     menu.Show(MenuButton(), std::nullopt);
 }
 
@@ -335,6 +589,26 @@ void MainWindow::AddRecentFiles(slipway::CommandMenu& menu) const
     {
         menu.AddOptions(tystie::CurrentTexts().recentFiles(), Icon::Recent, {files});
     }
+}
+
+void MainWindow::AddViewOptions(slipway::CommandMenu& menu) const
+{
+    const auto commands = [this](std::initializer_list<const wchar_t*> names) {
+        std::vector<slipway::Command> found;
+        for (const slipway::Command& command : m_commands->All())
+        {
+            if (std::ranges::any_of(names, [&command](const wchar_t* name) {
+                    return *command.id == slipway::CommandName{name};
+                }))
+            {
+                found.push_back(command);
+            }
+        }
+        return found;
+    };
+    menu.AddOptions(tystie::CurrentTexts().view(), Icon::View,
+                    {commands({L"lineNumbers", L"folding", L"matchBraces", L"colorCodes", L"wordWrap"}),
+                     commands({L"foldAll", L"unfoldAll"}), commands({L"zoomIn", L"zoomOut", L"resetZoom"})});
 }
 
 void MainWindow::ShowEditorMenu(Windows::Foundation::Point position)
@@ -363,7 +637,7 @@ void MainWindow::ToggleSettings()
 {
     if (m_settingsPage)
     {
-        m_settingsPage.reset();
+        ClosePages();
         Update();
         return;
     }
@@ -375,6 +649,7 @@ void MainWindow::ToggleSettings()
             }
         };
     };
+    m_comparePage.reset();
     m_settingsPage = std::make_unique<tystie::SettingsPage>(
         m_services, *m_commands,
         tystie::SettingsPage::Actions{.close = run(&MainWindow::ToggleSettings),
@@ -385,8 +660,40 @@ void MainWindow::ToggleSettings()
                                               self->Close();
                                           }
                                       }});
-    PageHost().Child(m_settingsPage->Element());
-    StatusBarHost().Visibility(Visibility::Collapsed);
+    ShowPage(m_settingsPage->Element());
+}
+
+void MainWindow::ShowPage(FrameworkElement const& content)
+{
+    const bool isText = content == nullptr;
+    PageHost().Child(content);
+    EditorPane().Visibility(isText ? Visibility::Visible : Visibility::Collapsed);
+    StatusBarHost().Visibility(isText ? Visibility::Visible : Visibility::Collapsed);
+}
+
+void MainWindow::ClosePages()
+{
+    m_settingsPage.reset();
+    m_comparePage.reset();
+    ShowPage(nullptr);
+}
+
+void MainWindow::ShowComparison()
+{
+    m_settingsPage.reset();
+    m_comparePage = std::make_unique<tystie::ComparePage>(
+        m_services.compare, WindowSurface().XamlRoot(),
+        [weakSelf = get_weak()] {
+            if (const auto self = weakSelf.get())
+            {
+                self->ClosePages();
+                self->Update();
+                self->m_services.documents.Active().editor->Focus();
+            }
+        },
+        m_services.icons, m_services.errors);
+    m_comparePage->Paint(ReadPalette(), m_services.settings.Current().view.zoom);
+    ShowPage(m_comparePage->Element());
 }
 
 void MainWindow::Update()
@@ -407,21 +714,125 @@ void MainWindow::Update()
     Title(std::format(L"{} - {}", active.name, tystie::Identity.name));
     m_statusBar->Update();
     const Controls::Control editor = active.editor->Element();
-    if (PageHost().Child() != editor)
+    if (EditorHost().Child() != editor || m_settingsPage || m_comparePage)
     {
-        // Choosing a tab also leaves the settings.
-        m_settingsPage.reset();
-        StatusBarHost().Visibility(Visibility::Visible);
-        PageHost().Child(editor);
+        // Choosing a tab also leaves other pages.
+        ClosePages();
+        EditorHost().Child(editor);
         Paint();
         active.editor->Focus();
     }
+    if (m_followBar)
+    {
+        m_followBar->Update();
+        UpdateSwatches();
+    }
+    UpdateStartPage();
+    UpdatePreview();
+    m_services.search.Check();
+    ReportMissingWrap();
+}
+
+void MainWindow::TogglePreview()
+{
+    m_services.preview.Toggle();
+    UpdatePreview();
+}
+
+void MainWindow::UpdatePreview()
+{
+    const bool isVisible = m_services.preview.IsVisible();
+    if (isVisible != (m_preview != nullptr))
+    {
+        m_panes->IsSplit(isVisible);
+        if (isVisible)
+        {
+            m_preview = std::make_unique<tystie::MarkdownView>(
+                m_services.preview, m_services.documents, WindowSurface().XamlRoot(),
+                [&documents = m_services.documents](const std::wstring& path) {
+                    documents.Open({.files = {path}});
+                },
+                m_services.scrolling, m_services.icons, m_services.errors);
+            const FrameworkElement element = m_preview->Element();
+            Controls::Grid::SetColumn(element, slipway::SplitPanes::Right);
+            TextAndPreview().Children().Append(element);
+            m_preview->Paint(ReadPalette());
+        }
+        else
+        {
+            uint32_t index = 0;
+            WI_VERIFY(TextAndPreview().Children().IndexOf(m_preview->Element(), index));
+            TextAndPreview().Children().RemoveAt(index);
+            m_preview.reset();
+        }
+    }
+    m_services.preview.Check();
+}
+
+void MainWindow::UpdateStartPage()
+{
+    const auto& documents = m_services.documents.All().All();
+    const bool isVisible = documents.size() == 1 && documents.front()->IsUntouched();
+    if (isVisible == (StartHost().Child() != nullptr))
+    {
+        return;
+    }
+    if (!isVisible)
+    {
+        StartHost().Child(nullptr);
+        return;
+    }
+    const tystie::Texts& texts = tystie::CurrentTexts();
+    StartHost().Child(slipway::CreateStartPage(
+        {.logo = Icon::Tystie,
+         .title = tystie::Identity.name,
+         .hint = texts.startHint(),
+         .actions = {{texts.open(),
+                      [weakSelf = get_weak()] {
+                          if (const auto self = weakSelf.get())
+                          {
+                              self->OpenFiles();
+                          }
+                      }}},
+         .recentTitle = texts.recentFiles(),
+         .fileIcon = Icon::Text,
+         .recentFiles = m_services.recentFiles.All(),
+         .openRecent = [&documents = m_services.documents](
+                           const std::wstring& path) { documents.Open({.files = {path}}); }},
+        m_services.icons, m_services.errors));
+}
+
+void MainWindow::ReportMissingWrap()
+{
+    const bool isUnwrapped = m_services.documents.Active().editor->IsWrappingLeftOut();
+    if (isUnwrapped && !m_isUnwrapped)
+    {
+        m_services.notices.Show(tystie::CurrentTexts().largeFile());
+    }
+    m_isUnwrapped = isUnwrapped;
+}
+
+tystie::SyntaxPalette MainWindow::ReadPalette()
+{
+    const bool isDark = WindowSurface().ActualTheme() == ElementTheme::Dark;
+    return tystie::ReadSyntaxPalette(m_services.themes, isDark, tystie::AssetDirectory() / L"syntax");
 }
 
 void MainWindow::Paint()
 {
-    const bool isDark = WindowSurface().ActualTheme() == ElementTheme::Dark;
-    m_services.documents.Active().editor->Show(tystie::ReadSyntaxPalette(m_services.themes, isDark));
+    const tystie::SyntaxPalette palette = ReadPalette();
+    const tystie::ViewSettings& view = m_services.settings.Current().view;
+    const tystie::Document& document = m_services.documents.Active();
+    document.editor->Show(palette);
+    document.editor->Show(view);
+    if (m_comparePage)
+    {
+        m_comparePage->Paint(palette, view.zoom);
+    }
+    if (m_preview)
+    {
+        m_preview->Paint(palette);
+    }
 }
 
 void MainWindow::OpenFiles()

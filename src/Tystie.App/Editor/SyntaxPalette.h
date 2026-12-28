@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Languages/SyntaxColors.h"
 #include "Slipway.Core/Themes/ColorStyles.h"
 #include "Slipway/Themes/ThemeService.h"
 
@@ -16,9 +17,17 @@ struct SyntaxPalette
     slipway::ColorValue currentLine;
     slipway::ColorValue selection;
     slipway::ColorValue caret;
+    slipway::ColorValue error;
+    slipway::ColorValue link;
+    // Whatever is missing has the color of the text.
+    SyntaxColors syntax;
 };
 
-// Those of the color style that is active now. The contrast mode of Windows takes precedence.
-[[nodiscard]] SyntaxPalette ReadSyntaxPalette(const slipway::ThemeService& themes, bool isDark);
+// Those of the color style that is active now. syntaxColors is the folder with the colors of all styles. The
+// contrast mode of Windows takes precedence.
+[[nodiscard]] SyntaxPalette ReadSyntaxPalette(const slipway::ThemeService& themes, bool isDark,
+                                              const std::filesystem::path& syntaxColors);
+
+[[nodiscard]] winrt::Microsoft::UI::Xaml::Media::SolidColorBrush CreateBrush(slipway::ColorValue color);
 
 } // namespace tystie

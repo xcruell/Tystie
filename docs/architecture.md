@@ -11,6 +11,16 @@ languages come from Slipway, see its `docs/parts.md`. Files are only written wit
 | `Documents/EncodingNames` | Encodings that are offered, and their names |
 | `Documents/DocumentLoader` | Reading a file, with progress and cancelling |
 | `Documents/FileWatcher` | Noticing changes by other programs, by asking every 1.5 seconds |
+| `Session/SessionStore` | The backups of texts that are not saved. The file name is made from the content, so a damaged one is noticed. |
+| `Languages/` | Reading `assets/languages` and `assets/lexers`, and recognizing the language of a file |
+| `Search/` | Finding and replacing in a text, in files and in folders. `PatternMatcher` is the only class that knows PCRE2. |
+| `Markdown/MarkdownDocument` | Turning Markdown into a tree. The only class that knows md4c. |
+| `Markdown/LinkTarget` | Where a link leads, and which pictures may be shown |
+| `Logs/LogClassifier` | How bad a line of a log is. Lines of a stack trace belong to the error above. |
+| `Logs/LogFollower` | Reading what is added to files, on one thread for all |
+| `Colors/ColorCodes` | Finding colors such as `#3A9BF5` or `hsl()`, and writing another one the same way |
+| `Comparison/SequenceComparer` | What two sequences do not have in common |
+| `Comparison/TextComparer` | Two texts, line beside line, with the exact places within changed lines |
 | `Platform/LaunchRequest` | The command line |
 | `Platform/InstalledFonts` | Whether a font exists |
 | `Language/` | All texts, one file per language |
@@ -21,12 +31,26 @@ languages come from Slipway, see its `docs/parts.md`. Files are only written wit
 |---|---|
 | `Editor/EditorView` | The only class that talks to Scintilla. Text, history, caret. |
 | `Editor/SyntaxPalette` | Turning a color style into the colors of the editor |
+| `Editor/ColorSwatches` | The small colors behind the lines, and choosing another color |
 | `ViewModels/Document` | What one tab shows |
 | `ViewModels/DocumentsViewModel` | Opening, saving, closing, and what happens when a file changes outside. Asks through `DocumentQuestions`. |
+| `ViewModels/SessionViewModel` | Backing up while typing, and bringing everything back at the start |
+| `ViewModels/SearchViewModel` | The search in the active document |
+| `ViewModels/FolderSearchViewModel` | The search in a folder, and replacing what was chosen |
+| `ViewModels/PreviewViewModel` | Reading the active document as Markdown in the background while typing |
+| `ViewModels/CompareViewModel` | Two texts and their comparison, calculated in the background |
+| `ViewModels/Attempt` | Carrying an error from a background thread back |
 | `Views/DocumentDialogs` | Those questions as dialogs, and choosing files |
 | `Views/MainWindow` | Commands, tabs, menus, and what is visible |
-| `Views/StatusBar` | Caret, line endings, encoding |
+| `Views/StatusBar` | Caret, language, line endings, encoding |
+| `Views/FindBar`, `Views/FolderSearchPanel`, `Views/SearchControls` | The two searches, and the fields and buttons they share |
+| `Views/MatchMarks` | The marks beside the scroll bar |
+| `Views/FollowBar` | Offers to follow a log, and shows that it is followed |
+| `Views/CompareSources`, `Views/ComparePage` | Choosing what to compare with, and both texts beside each other |
+| `Views/MarkdownView`, `Views/MarkdownElements` | The preview, scrolling together with the text, and the elements it consists of |
 | `Views/SettingsPage` | The settings that Slipway brings along |
+| `Composition/UserSettings` | The settings of Slipway and the ones that only Tystie has |
+| `Composition/LanguageChoices` | The languages that the user has chosen for files |
 | `Composition/Services` | Everything that lives as long as the program |
 
 ## Decisions
@@ -44,3 +68,23 @@ languages come from Slipway, see its `docs/parts.md`. Files are only written wit
   shows the same Scintilla documents.
 - **Asking instead of notifications for outside changes**, because those are unreliable on network drives.
 - **Replacing a file breaks hard links.** Symbolic links are followed.
+- **Restored tabs are loaded when they are looked at.** Until then they cannot be compared with others.
+- **No wrapping above 4 MB.** It takes too long there. A notice says so.
+- **A followed log is never kept open**, so that other programs can rename and delete it. That it was replaced shows
+  in the 64 bytes before the last position. What was written right before that may be missed.
+- **Tystie colors logs itself**, a piece at a time. The control only colors what it paints and stops in between when
+  much is added quickly.
+- **A comparison has as many lines on both sides**, with empty ones for the gaps. So both scroll together without
+  calculating. Lines that exist only once are matched first. Up to 1000 lines without such a one get the shortest
+  way, longer parts count as changed.
+- **The colors behind the lines are elements above the editor**, because Scintilla has no place for them in a line.
+  They are a shortcut for the mouse. The color can always be typed.
+- **PCRE2 and md4c are compiled along, unchanged.** `external/` names their versions. PCRE2 runs without its JIT
+  compiler. A pattern that needs too many attempts or too much memory ends with a message instead of a frozen window.
+- **The preview consists of ordinary elements, not of a browser.** Raw HTML stays text and nothing is loaded from the
+  internet. Pictures are only shown from the drive of the document, because even looking for one on another computer
+  tells that computer something. Links never start a program.
+- **The preview is built in moments of 12 ms**, and blocks that did not change keep their elements. Above 256 KB there
+  is none: every block costs memory.
+- **Code never looks up a brush by name.** It would get the color of Windows, although the window can be light while
+  Windows is dark. Colors come from styles or from `SyntaxPalette`.

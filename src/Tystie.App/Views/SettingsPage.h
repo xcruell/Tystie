@@ -32,6 +32,7 @@ private:
 
     void AddTopics();
     void ShowAppearance();
+    void ShowEditor();
     void ShowAbout();
 
     Services& m_services;

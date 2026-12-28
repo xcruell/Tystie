@@ -1,0 +1,5 @@
+{
+    "name": "Properties",
+    "lexer": "props",
+    "extensions": ["properties", "lang", "env"]
+}

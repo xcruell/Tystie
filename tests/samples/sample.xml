@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A comment -->
+<items xmlns:x="urn:sample">
+    <item id="1" x:name='first'>Text &lt; more</item>
+    <item id="2" />
+    <![CDATA[ <raw> ]]>
+</items>

@@ -1,0 +1,12 @@
+{
+    "name": "Groovy",
+    "lexer": "cpp",
+    "extensions": ["groovy", "gradle", "gvy", "gsh"],
+    "fileNames": ["Jenkinsfile"],
+    "interpreters": ["groovy"],
+    "properties": ["lexer.cpp.triplequoted.strings=1"],
+    "keywords": [
+        "abstract as assert boolean break byte case catch char class continue def default do double else enum extends false final finally float for goto if implements import in instanceof int interface long native new null package private protected public return short static strictfp super switch synchronized this threadsafe throw throws trait transient true try var void volatile while",
+        "allprojects api apply buildscript compileOnly configurations dependencies ext implementation include maven mavenCentral plugins project repositories runtimeOnly sourceSets subprojects task tasks testImplementation Boolean Closure Date Double File Integer List Long Map Object String"
+    ]
+}

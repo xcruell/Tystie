@@ -1,0 +1,9 @@
+{
+    "comment": "1",
+    "keyword": "2",
+    "type": "3",
+    "preprocessor": "4",
+    "error": "5 9 11",
+    "string": "6 8 10",
+    "number": "7"
+}

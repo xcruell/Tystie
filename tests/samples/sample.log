@@ -1,0 +1,7 @@
+[12:00:01] [Server thread/INFO]: Starting server
+[12:00:02] [Server thread/WARN]: This may take a while
+2026-12-28 12:00:03,120 ERROR [main] Something failed
+java.lang.IllegalStateException: no
+	at sample.Main.run(Main.java:10)
+	... 3 more
+[12:00:04] [Worker-1/DEBUG]: No error in this line

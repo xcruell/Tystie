@@ -1,0 +1,14 @@
+// A comment
+plugins {
+    id 'java'
+}
+
+def version = "1.0"
+
+dependencies {
+    implementation "sample:library:${version}"
+}
+
+task hello(type: Copy) {
+    doLast { println 5 }
+}

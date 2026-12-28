@@ -7,6 +7,7 @@
 #include "Slipway.Core/Language/Language.h"
 #include "Slipway/Controls/StyledElements.h"
 #include "Slipway/Controls/UnsavedChanges.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace tystie
 {
@@ -24,27 +25,71 @@ struct Choice
     std::function<void()> run;
 };
 
-// A question with one or two answers, and always the possibility to cancel.
-void Ask(FrameworkElement const& owner, const wchar_t* title, const std::wstring& text, Choice first,
-         std::optional<Choice> second, std::function<void()> closed, slipway::DialogQueue& dialogs)
+// A question with one answer, and always the possibility to cancel.
+void Ask(FrameworkElement const& owner, const wchar_t* title, const std::wstring& text, Choice choice,
+         slipway::DialogQueue& dialogs)
 {
     const ContentDialog dialog =
         slipway::BuildDialog(owner, title, slipway::CreateText(text, L"FormTextStyle"));
-    dialog.PrimaryButtonText(first.name);
-    dialog.SecondaryButtonText(second ? second->name : L"");
+    dialog.PrimaryButtonText(choice.name);
     dialog.CloseButtonText(slipway::CurrentTexts().cancel());
-    // Enter must not discard anything by accident.
-    dialog.DefaultButton(ContentDialogButton::Close);
-    dialogs.Show(dialog, [first = std::move(first), second = std::move(second),
-                          closed = std::move(closed)](ContentDialogResult chosen) {
-        closed();
+    slipway::StartAtCloseButton(dialog);
+    dialogs.Show(dialog, [run = std::move(choice.run)](ContentDialogResult chosen) {
         if (chosen == ContentDialogResult::Primary)
         {
-            first.run();
+            run();
+        }
+    });
+}
+
+struct ChangeAnswers
+{
+    std::function<void()> keep;
+    std::function<void()> reload;
+    std::function<void()> compare;
+    std::function<void()> closed;
+};
+
+// Comparing also closes the question. The file is not replaced without another one.
+void AskAboutChange(FrameworkElement const& owner, const std::wstring& name, ChangeAnswers answers,
+                    slipway::DialogQueue& dialogs, slipway::ErrorReporter& errors)
+{
+    const Texts& texts = CurrentTexts();
+    const StackPanel content;
+    content.Children().Append(slipway::CreateText(texts.changedWhileEditing(name), L"FormTextStyle"));
+    const Button compare;
+    compare.Style(slipway::ThemeResource<winrt::Microsoft::UI::Xaml::Style>(L"DialogButtonStyle"));
+    compare.Content(winrt::box_value(texts.compare()));
+    compare.Margin(slipway::ThemeResource<Thickness>(L"CompareButtonMargin"));
+    content.Children().Append(compare);
+    const ContentDialog dialog = slipway::BuildDialog(owner, texts.changedOutside(), content);
+    dialog.PrimaryButtonText(texts.keepMine());
+    dialog.SecondaryButtonText(texts.reload());
+    dialog.CloseButtonText(slipway::CurrentTexts().cancel());
+    slipway::StartAtCloseButton(dialog);
+    const auto isComparing = std::make_shared<bool>();
+    compare.Click([weakDialog = winrt::make_weak(dialog), isComparing, &errors](auto&&, auto&&) {
+        errors.Guard(L"Question about a change", [&] {
+            *isComparing = true;
+            if (const auto open = weakDialog.get())
+            {
+                open.Hide();
+            }
+        });
+    });
+    dialogs.Show(dialog, [answers = std::move(answers), isComparing](ContentDialogResult chosen) {
+        answers.closed();
+        if (*isComparing)
+        {
+            answers.compare();
+        }
+        else if (chosen == ContentDialogResult::Primary)
+        {
+            answers.keep();
         }
         else if (chosen == ContentDialogResult::Secondary)
         {
-            second->run();
+            answers.reload();
         }
     });
 }
@@ -79,16 +124,15 @@ winrt::fire_and_forget ChooseSavePath(winrt::Microsoft::UI::WindowId window, std
 
 } // namespace
 
-DocumentQuestions CreateDocumentQuestions(FrameworkElement const& owner, slipway::DialogQueue& dialogs,
-                                          slipway::ErrorReporter& errors)
+DocumentQuestions CreateDocumentQuestions(FrameworkElement const& owner, std::function<void()> compare,
+                                          slipway::DialogQueue& dialogs, slipway::ErrorReporter& errors)
 {
     const auto weakOwner = winrt::make_weak(owner);
     // A question for a window that is gone has no answer.
-    const auto ask = [weakOwner, &dialogs](const wchar_t* title, const std::wstring& text, Choice first,
-                                           std::optional<Choice> second, std::function<void()> closed) {
+    const auto ask = [weakOwner, &dialogs](const wchar_t* title, const std::wstring& text, Choice choice) {
         if (const auto window = weakOwner.get())
         {
-            Ask(window, title, text, std::move(first), std::move(second), std::move(closed), dialogs);
+            Ask(window, title, text, std::move(choice), dialogs);
         }
     };
     DocumentQuestions questions;
@@ -99,27 +143,29 @@ DocumentQuestions CreateDocumentQuestions(FrameworkElement const& owner, slipway
                                             dialogs);
         }
     };
-    questions.changedOutside = [ask](const Document& document, auto keep, auto reload, auto closed) {
-        const Texts& texts = CurrentTexts();
-        ask(texts.changedOutside(), texts.changedWhileEditing(document.name),
-            {texts.keepMine(), std::move(keep)}, Choice{texts.reload(), std::move(reload)},
-            std::move(closed));
+    questions.changedOutside = [weakOwner, compare = std::move(compare), &dialogs,
+                                &errors](const Document& document, auto keep, auto reload, auto closed) {
+        if (const auto window = weakOwner.get())
+        {
+            AskAboutChange(window, document.name,
+                           {std::move(keep), std::move(reload), compare, std::move(closed)}, dialogs, errors);
+        }
     };
     questions.overwrite = [ask](const Document& document, auto overwrite) {
         const Texts& texts = CurrentTexts();
         ask(texts.changedOutside(), texts.changedBeforeSaving(document.name),
-            {texts.overwrite(), std::move(overwrite)}, std::nullopt, [] {});
+            {texts.overwrite(), std::move(overwrite)});
     };
     questions.characterLost = [ask](const Document& document, const std::wstring& character, size_t line,
                                     auto saveAsUtf8) {
         const Texts& texts = CurrentTexts();
         ask(texts.someLost(), texts.characterLost(character, line, NameOf(document.encoding)),
-            {texts.saveAsUtf8(), std::move(saveAsUtf8)}, std::nullopt, [] {});
+            {texts.saveAsUtf8(), std::move(saveAsUtf8)});
     };
     questions.reopen = [ask](const Document&, auto discard) {
         const Texts& texts = CurrentTexts();
         ask(texts.reopenAs(), texts.discardForReopening(),
-            {slipway::CurrentTexts().doNotSave(), std::move(discard)}, std::nullopt, [] {});
+            {slipway::CurrentTexts().doNotSave(), std::move(discard)});
     };
     questions.savePath = [weakOwner, &errors](const Document& document, auto chosen) {
         if (const auto window = weakOwner.get())

@@ -1,0 +1,15 @@
+# A comment
+name: Tystie
+version: 1.5
+enabled: true
+base: &base
+  list:
+    - one
+    - "two"
+copy:
+  <<: *base
+text: |
+  Several lines
+  of text
+---
+next: document

@@ -8,10 +8,12 @@
         <ResourceDictionary Source="ms-appx:///Slipway/Themes/All.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
+    <FontFamily x:Key="CodeFont">Cascadia Mono, Consolas</FontFamily>
     <!-- In points, as fonts are measured elsewhere. -->
     <x:Double x:Key="EditorFontSize">11</x:Double>
     <!-- In pixels of a screen without scaling. -->
     <x:Double x:Key="EditorTextMargin">10</x:Double>
+    <x:Double x:Key="EditorFoldMargin">18</x:Double>
     <Thickness x:Key="EditorMargin">12,2,12,0</Thickness>
     <Thickness x:Key="StatusBarMargin">12,4,12,6</Thickness>
     <x:Double x:Key="StatusBarHeight">26</x:Double>
@@ -54,6 +56,222 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <x:Double x:Key="FindFieldWidth">300</x:Double>
+    <x:Double x:Key="FindSpacing">4</x:Double>
+    <Thickness x:Key="FindBarPadding">10,8,10,8</Thickness>
+    <Thickness x:Key="FindCountMargin">10,0,10,0</Thickness>
+    <x:Double x:Key="FindCountMinWidth">90</x:Double>
+    <x:Double x:Key="MatchMarkWidth">6</x:Double>
+    <x:Double x:Key="MatchMarkHeight">3</x:Double>
+
+    <Style x:Key="FindBarStyle" TargetType="StackPanel">
+        <Setter Property="Padding" Value="{StaticResource FindBarPadding}" />
+        <Setter Property="Spacing" Value="{StaticResource FindSpacing}" />
+    </Style>
+
+    <Style x:Key="FindRowStyle" TargetType="StackPanel">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="{StaticResource FindSpacing}" />
+    </Style>
+
+    <Style x:Key="FollowBarStyle" BasedOn="{StaticResource FindRowStyle}" TargetType="StackPanel">
+        <Setter Property="Padding" Value="{StaticResource FindBarPadding}" />
+    </Style>
+
+    <Thickness x:Key="CompareButtonMargin">0,12,0,0</Thickness>
+    <!-- Below pages without a status bar. -->
+    <x:Double x:Key="PageBottomSpace">12</x:Double>
+    <x:Double x:Key="CompareGap">8</x:Double>
+    <Thickness x:Key="CompareHeadingMargin">16,4,8,6</Thickness>
+
+    <Style x:Key="ComparePageStyle" TargetType="Grid">
+        <Setter Property="ColumnSpacing" Value="{StaticResource CompareGap}" />
+    </Style>
+
+    <Style x:Key="FindFieldStyle" BasedOn="{StaticResource DialogFieldStyle}" TargetType="TextBox">
+        <Setter Property="Width" Value="{StaticResource FindFieldWidth}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="FindOptionTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
+        <Setter Property="FontSize" Value="{StaticResource BodyFontSize}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource TextPrimary}" />
+    </Style>
+
+    <Style x:Key="FollowTextStyle" BasedOn="{StaticResource FindOptionTextStyle}" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Margin" Value="{StaticResource FindCountMargin}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="CompareHeadingStyle" BasedOn="{StaticResource FindOptionTextStyle}" TargetType="TextBlock">
+        <Setter Property="Margin" Value="{StaticResource CompareHeadingMargin}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <Style x:Key="FindCountStyle" BasedOn="{StaticResource FindOptionTextStyle}" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{ThemeResource TextSecondary}" />
+        <Setter Property="Margin" Value="{StaticResource FindCountMargin}" />
+        <Setter Property="MinWidth" Value="{StaticResource FindCountMinWidth}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="FindProblemStyle" BasedOn="{StaticResource FindOptionTextStyle}" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Margin" Value="{StaticResource FindCountMargin}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <x:Double x:Key="FolderSearchHeight">340</x:Double>
+    <x:Double x:Key="FileTypesWidth">230</x:Double>
+    <x:Double x:Key="MarkSize">16</x:Double>
+    <CornerRadius x:Key="MarkRadius">4</CornerRadius>
+    <Thickness x:Key="MarkBorder">1.5</Thickness>
+    <Thickness x:Key="MarkMargin">14,4,2,4</Thickness>
+    <Thickness x:Key="ResultMargin">8,3,8,3</Thickness>
+    <Thickness x:Key="ResultMessageMargin">16,4,16,4</Thickness>
+    <x:Double x:Key="ResultLineWidth">52</x:Double>
+
+    <Style x:Key="FolderSearchStyle" TargetType="Grid">
+        <Setter Property="Height" Value="{StaticResource FolderSearchHeight}" />
+    </Style>
+
+    <!-- Whether something is chosen. -->
+    <Style x:Key="MarkStyle" TargetType="ToggleButton">
+        <Setter Property="Margin" Value="{StaticResource MarkMargin}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid
+                        Width="{StaticResource MarkSize}"
+                        Height="{StaticResource MarkSize}"
+                        Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver" />
+                                <VisualState x:Name="Pressed" />
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Plate.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Plate.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Plate.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border
+                            BorderBrush="{ThemeResource TextSecondary}"
+                            BorderThickness="{StaticResource MarkBorder}"
+                            CornerRadius="{StaticResource MarkRadius}" />
+                        <Border
+                            x:Name="Plate"
+                            Background="{ThemeResource Accent}"
+                            CornerRadius="{StaticResource MarkRadius}"
+                            Opacity="0">
+                            <Path
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Data="M0,3.5 L3,6.5 L9,0"
+                                Stroke="{ThemeResource Card}"
+                                StrokeEndLineCap="Round"
+                                StrokeLineJoin="Round"
+                                StrokeStartLineCap="Round"
+                                StrokeThickness="2" />
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ResultButtonStyle" BasedOn="{StaticResource PlateButtonStyle}" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+
+    <Style x:Key="ResultFileStyle" BasedOn="{StaticResource FindOptionTextStyle}" TargetType="TextBlock">
+        <Setter Property="Margin" Value="{StaticResource ResultMargin}" />
+    </Style>
+
+    <Style x:Key="ResultPathStyle" BasedOn="{StaticResource ResultFileStyle}" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{ThemeResource TextSecondary}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <Style x:Key="ResultLineStyle" BasedOn="{StaticResource ResultPathStyle}" TargetType="TextBlock">
+        <Setter Property="MinWidth" Value="{StaticResource ResultLineWidth}" />
+        <Setter Property="TextAlignment" Value="Right" />
+    </Style>
+
+    <!-- Never visible itself. The found part of a text takes its color. -->
+    <Style x:Key="ResultMatchStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource Accent}" />
+        <Setter Property="Visibility" Value="Collapsed" />
+    </Style>
+
+    <Style x:Key="ResultTextStyle" BasedOn="{StaticResource ResultFileStyle}" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <Style x:Key="ResultMessageStyle" BasedOn="{StaticResource ResultPathStyle}" TargetType="TextBlock">
+        <Setter Property="Margin" Value="{StaticResource ResultMessageMargin}" />
+    </Style>
+
+    <x:Double x:Key="SwatchSize">14</x:Double>
+    <x:Double x:Key="SwatchGap">6</x:Double>
+    <CornerRadius x:Key="SwatchRadius">4</CornerRadius>
+    <Thickness x:Key="SwatchBorder">1</Thickness>
+
+    <!-- The color of a color code. -->
+    <Style x:Key="SwatchStyle" TargetType="Button">
+        <Setter Property="BorderBrush" Value="{ThemeResource TextSecondary}" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border
+                        Width="{StaticResource SwatchSize}"
+                        Height="{StaticResource SwatchSize}"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{StaticResource SwatchBorder}"
+                        CornerRadius="{StaticResource SwatchRadius}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="MatchMarksStyle" TargetType="Canvas">
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Width" Value="{StaticResource MatchMarkWidth}" />
+    </Style>
+
+    <Style x:Key="MatchMarkStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource Accent}" />
+        <Setter Property="Height" Value="{StaticResource MatchMarkHeight}" />
+        <Setter Property="Width" Value="{StaticResource MatchMarkWidth}" />
     </Style>
 
     <Style x:Key="StatusButtonStyle" BasedOn="{StaticResource PlateButtonStyle}" TargetType="Button">

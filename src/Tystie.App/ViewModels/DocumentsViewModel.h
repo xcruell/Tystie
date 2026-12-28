@@ -2,11 +2,14 @@
 
 #include "Documents/DocumentLoader.h"
 #include "Documents/FileWatcher.h"
+#include "Logs/LogFollower.h"
 #include "Platform/LaunchRequest.h"
+#include "Session/SessionStore.h"
 #include "Slipway.Core/Domain/TabList.h"
 #include "Slipway/Composition/RecentFiles.h"
 #include "Slipway/Controls/Notices.h"
 #include "ViewModels/Document.h"
+#include "ViewModels/LanguageChoices.h"
 
 namespace tystie
 {
@@ -37,8 +40,8 @@ struct DocumentQuestions
 class DocumentsViewModel
 {
 public:
-    DocumentsViewModel(slipway::RecentFiles& recentFiles, slipway::Notices& notices,
-                       slipway::ErrorReporter& errors);
+    DocumentsViewModel(slipway::RecentFiles& recentFiles, LanguageChoices& languages,
+                       slipway::Notices& notices, slipway::ErrorReporter& errors);
     DocumentsViewModel(const DocumentsViewModel&) = delete;
     DocumentsViewModel& operator=(const DocumentsViewModel&) = delete;
 
@@ -46,15 +49,23 @@ public:
     // gets new editors with the same texts.
     void Connect(winrt::Microsoft::UI::Xaml::XamlRoot const& root, DocumentQuestions questions,
                  std::function<void()> changed, std::function<void()> caretMoved,
+                 std::function<void(int)> zoomed,
                  std::function<void(winrt::Windows::Foundation::Point)> menuRequested);
     void Disconnect();
+    // The tabs of the last time, for the first window.
+    void Restore(RestoredSession session);
 
     [[nodiscard]] const slipway::TabList<DocumentRef>& All() const noexcept;
     [[nodiscard]] const Document& Active() const noexcept;
+    [[nodiscard]] const LanguageCatalog& Languages() const noexcept;
 
     void AddNew();
     // Files that are already open only become active. Without a window, they wait for it.
     void Open(const LaunchRequest& request);
+    // Selects a part of the text, which may have changed since it was found.
+    void OpenAt(const std::wstring& path, TextRange range);
+    // Null if the file is not open, or not read yet.
+    [[nodiscard]] DocumentRef Find(const std::wstring& path) const;
     void Activate(size_t tab);
     void ActivateNext();
     void ActivatePrevious();
@@ -69,6 +80,12 @@ public:
     void ReopenAs(unsigned codePage);
     void ConvertTo(TextEncoding encoding);
     void ConvertTo(LineEnding ending);
+    // See LanguageDefinition and LanguageChoices. Empty: recognize it.
+    void ChooseLanguage(const std::wstring& language);
+
+    // Shows live what is added to the file, or stops that. The text cannot be edited meanwhile.
+    void Follow(bool isFollowed);
+    void DeclineFollowing();
 
     // The user has returned to the window.
     void CheckFiles();
@@ -76,12 +93,19 @@ public:
 private:
     using Finished = std::function<void()>;
 
+    [[nodiscard]] std::wstring NameForNew() const;
     DocumentRef Create(std::wstring path);
     void ConnectEditor(const DocumentRef& document);
+    void Add(RestoredSession session);
+    // Tells the window, and reads the active document if that has not happened yet.
+    void ReportChange();
     void Remove(const DocumentRef& document);
     void Show(const DocumentRef& document, LoadedDocument loaded);
-    winrt::fire_and_forget Load(DocumentRef document, std::optional<unsigned> codePage,
-                                std::optional<size_t> line, Finished loaded);
+    winrt::fire_and_forget Load(DocumentRef document, std::optional<unsigned> codePage, Finished loaded);
+    // Runs loaded as soon as the text is there.
+    void OpenOne(const std::wstring& path, std::function<void(EditorView&)> loaded);
+    // After reading, saving under another name, or choosing.
+    void UpdateLanguage(Document& document) const;
     void ReportUnread(const Document& document, const slipway::FileError& error,
                       std::optional<unsigned> codePage);
     // Asks for a path if there is none. saved runs only if everything has worked.
@@ -95,22 +119,26 @@ private:
                       std::function<void()> saveAsUtf8);
     void FileChanged(const std::wstring& path, const std::optional<slipway::FileStamp>& stamp);
     void Reload(const DocumentRef& document);
+    void ShowLog(const std::wstring& path);
 
     slipway::RecentFiles& m_recentFiles;
+    LanguageChoices& m_languages;
     slipway::Notices& m_notices;
     slipway::ErrorReporter& m_errors;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
     // Empty without a window.
     winrt::Microsoft::UI::Xaml::XamlRoot m_root{nullptr};
     std::vector<LaunchRequest> m_waitingRequests;
+    RestoredSession m_waitingSession;
     DocumentQuestions m_questions;
     std::function<void()> m_changed;
     std::function<void()> m_caretMoved;
+    std::function<void(int)> m_zoomed;
     std::function<void(winrt::Windows::Foundation::Point)> m_menuRequested;
     slipway::TabList<DocumentRef> m_documents;
-    size_t m_createdDocuments{};
-    // Last member: its thread uses the others.
+    // Last members: their threads use the others.
     FileWatcher m_watcher;
+    LogFollower m_follower;
 };
 
 } // namespace tystie

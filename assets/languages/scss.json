@@ -1,0 +1,6 @@
+{
+    "name": "SCSS",
+    "lexer": "css",
+    "extensions": ["scss"],
+    "properties": ["lexer.css.scss.language=1"]
+}

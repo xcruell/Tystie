@@ -1,0 +1,10 @@
+{
+    "name": "YAML",
+    "lexer": "yaml",
+    "extensions": ["yaml", "yml"],
+    "fileNames": [".clang-format", ".clang-tidy"],
+    "firstLines": ["%YAML"],
+    "keywords": [
+        "true false yes no on off null True False Yes No On Off Null TRUE FALSE"
+    ]
+}

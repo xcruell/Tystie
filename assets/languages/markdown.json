@@ -1,0 +1,7 @@
+{
+    "name": "Markdown",
+    "lexer": "markdown",
+    "extensions": ["md", "markdown", "mdown", "mkd", "mkdn", "mdx"],
+    "fileNames": ["README", "CHANGELOG"],
+    "properties": ["lexer.markdown.header.eolfill=1"]
+}
