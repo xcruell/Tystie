@@ -55,7 +55,7 @@ PreviewViewModel::PreviewViewModel(DocumentsViewModel& documents, UserSettings& 
 {
     m_timer.Interval(TypingPause);
     m_timer.IsRepeating(false);
-    m_timer.Tick([this](auto&&, auto&&) { ReadInBackground(); });
+    m_timer.Tick([this](auto&&, auto&&) { ReadInBackground(true); });
 }
 
 void PreviewViewModel::Connect(std::function<void()> changed)
@@ -76,9 +76,20 @@ bool PreviewViewModel::IsAvailable() const
     return language && language->id == L"markdown";
 }
 
-bool PreviewViewModel::IsVisible() const
+PreviewPlace PreviewViewModel::Place() const
 {
-    return m_settings.Current().view.showsPreview && IsAvailable();
+    const ViewSettings& view = m_settings.Current().view;
+    return !view.showsPreview || !IsAvailable() ? PreviewPlace::Hidden
+           : view.hidesTextBesidePreview        ? PreviewPlace::Alone
+                                                : PreviewPlace::Beside;
+}
+
+void PreviewViewModel::Show(PreviewPlace place)
+{
+    m_settings.Change([place](Settings& settings) {
+        settings.view.showsPreview = place != PreviewPlace::Hidden;
+        settings.view.hidesTextBesidePreview = place == PreviewPlace::Alone;
+    });
 }
 
 void PreviewViewModel::Toggle()
@@ -88,14 +99,15 @@ void PreviewViewModel::Toggle()
 
 void PreviewViewModel::Check()
 {
-    if (!IsVisible())
+    if (Place() == PreviewPlace::Hidden)
     {
         m_requested = {};
         m_result.reset();
         return;
     }
     const Document& document = m_documents.Active();
-    State state{document.editor.get(), document.editor->Version(), document.path};
+    State state{document.editor.get(), document.editor->Version(), document.path,
+                m_settings.Current().view.loadsPictures};
     if (state == m_requested)
     {
         return;
@@ -109,7 +121,7 @@ void PreviewViewModel::Check()
     }
     else
     {
-        ReadInBackground();
+        ReadInBackground(false);
     }
 }
 
@@ -118,7 +130,7 @@ const std::shared_ptr<const PreviewViewModel::Preview>& PreviewViewModel::Result
     return m_result;
 }
 
-winrt::fire_and_forget PreviewViewModel::ReadInBackground()
+winrt::fire_and_forget PreviewViewModel::ReadInBackground(bool isWhileTyping)
 {
     try
     {
@@ -136,6 +148,8 @@ winrt::fire_and_forget PreviewViewModel::ReadInBackground()
 
         co_await uiThread;
         Preview preview = outcome();
+        preview.loadsPictures = state.loadsPictures;
+        preview.isWhileTyping = isWhileTyping;
         // Otherwise a newer one is on its way.
         if (state == m_requested)
         {

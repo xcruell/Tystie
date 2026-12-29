@@ -50,7 +50,7 @@ To get rid of Tystie, turn off **Open with** in its settings if you use it, then
 ### Write and read
 
 - Colors for more than 30 languages, matching the color style you picked
-- Markdown with a preview that scrolls along. It never loads pictures from the internet
+- Markdown with a preview beside the text that scrolls along, or the preview alone. It understands the HTML and the notices that are common on GitHub. Pictures from the internet stay out unless you turn them on
 - Long lines go on below instead of running out of the window. They stay one line, also when you copy them. One click in the status bar turns that off
 - Spaces, tabs and lines for the indentation can be made visible
 - Swatches beside colors such as `#3A9BF5`. Click one to pick another color
@@ -85,7 +85,11 @@ To get rid of Tystie, turn off **Open with** in its settings if you use it, then
 
 ## Privacy
 
-Tystie works offline. The only request it ever makes is the one to GitHub when you click **Check for updates**, and it downloads a new version only after you confirm it. There is no telemetry and no account. What you write stays on your computer.
+Tystie works offline. It asks GitHub for a new version only when you click **Check for updates**, and downloads it only after you confirm.
+
+There is one more thing that you can turn on: **Load pictures from the internet**, in the settings under **Editor**. The preview of a Markdown file then loads its pictures over HTTPS from the servers they are on. These servers see your IP address and learn that somebody is looking at the picture. It is off until you change it.
+
+There is no telemetry and no account. What you write stays on your computer.
 
 ## Build it yourself
 

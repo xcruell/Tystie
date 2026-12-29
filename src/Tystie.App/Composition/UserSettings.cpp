@@ -17,6 +17,8 @@ constexpr std::pair<const wchar_t*, bool ViewSettings::*> ViewSwitches[] = {
     {L"showsWhitespace", &ViewSettings::showsWhitespace},
     {L"showsIndentation", &ViewSettings::showsIndentation},
     {L"showsPreview", &ViewSettings::showsPreview},
+    {L"hidesTextBesidePreview", &ViewSettings::hidesTextBesidePreview},
+    {L"loadsPictures", &ViewSettings::loadsPictures},
     {L"wrapsLines", &ViewSettings::wraps}};
 
 void WriteView(IJsonObject* object, const ViewSettings& view)

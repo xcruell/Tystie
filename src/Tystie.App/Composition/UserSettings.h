@@ -28,6 +28,10 @@ struct ViewSettings
     bool showsColors{true};
     // Beside a Markdown text.
     bool showsPreview{};
+    // The preview takes the place of the text.
+    bool hidesTextBesidePreview{};
+    // Pictures of a preview from the internet. Each tells its server that somebody looks at it.
+    bool loadsPictures{};
     // The limits of Scintilla.
     static constexpr int LeastZoom = -10;
     static constexpr int MostZoom = 60;

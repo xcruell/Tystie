@@ -108,10 +108,10 @@ void MainWindow::ConnectDocuments()
         documents, tystie::TabLookServices{m_services.iconStore, m_services.chooser, m_services.dialogs,
                                            m_services.icons, m_services.errors});
     TitleBarView().Center(m_tabs->Element());
-    const auto togglePreview = [weakSelf = get_weak()] {
+    const auto showPreview = [weakSelf = get_weak()](tystie::PreviewPlace place) {
         if (const auto self = weakSelf.get())
         {
-            self->TogglePreview();
+            self->ShowPreview(place);
         }
     };
     m_panes = std::make_unique<slipway::SplitPanes>(std::vector<Controls::Grid>{TextAndPreview()},
@@ -125,7 +125,7 @@ void MainWindow::ConnectDocuments()
                                                self->GoToLine();
                                            }
                                        },
-                                   .togglePreview = togglePreview,
+                                   .showPreview = showPreview,
                                    .toggleWrap =
                                        [weakSelf = get_weak()] {
                                            if (const auto self = weakSelf.get())
@@ -171,7 +171,10 @@ void MainWindow::ConnectDocuments()
         m_services.errors);
     FindBarHost().Child(m_findBar->Element());
     m_folderSearch = std::make_unique<tystie::FolderSearchPanel>(
-        m_services.folderSearch, [&documents] { documents.Active().editor->Focus(); },
+        m_services.folderSearch, withSelf([](MainWindow& self) {
+            self.ShowText();
+            self.m_services.documents.Active().editor->Focus();
+        }),
         tystie::FolderSearchPanel::Environment{.chooser = m_services.chooser,
                                                .dialogs = m_services.dialogs,
                                                .scrolling = m_services.scrolling,
@@ -339,7 +342,11 @@ void MainWindow::AddCommands()
         add(
             id, name, icon, slipway::Shortcut{.key = VirtualKey::None, .handledElsewhere = keys},
             [&documents, command](MainWindow&) { documents.Active().editor->Execute(command); },
-            [&documents, command] { return documents.Active().editor->CanExecute(command); });
+            // Nobody would see what happens to a hidden text.
+            [this, &documents, command] {
+                return m_previewPlace != tystie::PreviewPlace::Alone &&
+                       documents.Active().editor->CanExecute(command);
+            });
     };
     const tystie::Texts& texts = tystie::CurrentTexts();
     const slipway::Texts& common = slipway::CurrentTexts();
@@ -388,19 +395,21 @@ void MainWindow::AddCommands()
         [](MainWindow& self) { self.ToggleSettings(); }, [] { return true; }, SettingsButton());
     AddSearchCommands();
     AddFollowCommand();
-    m_commands->Add({.id = slipway::CommandName{L"preview"},
-                     .name = texts.preview(),
-                     .shortcut = slipway::Shortcut{VirtualKey::V, Control | Shift},
-                     .canExecute = [&preview = m_services.preview] { return preview.IsAvailable(); },
-                     .execute =
-                         [weakSelf = get_weak()] {
-                             if (const auto self = weakSelf.get())
-                             {
-                                 self->TogglePreview();
-                             }
-                         },
-                     .isChecked = [&preview = m_services.preview] { return preview.IsVisible(); },
-                     .icon = Icon::Preview});
+    m_commands->Add(
+        {.id = slipway::CommandName{L"preview"},
+         .name = texts.preview(),
+         .shortcut = slipway::Shortcut{VirtualKey::V, Control | Shift},
+         .canExecute = [&preview = m_services.preview] { return preview.IsAvailable(); },
+         .execute =
+             [weakSelf = get_weak()] {
+                 if (const auto self = weakSelf.get())
+                 {
+                     self->TogglePreview();
+                 }
+             },
+         .isChecked = [&preview =
+                           m_services.preview] { return preview.Place() != tystie::PreviewPlace::Hidden; },
+         .icon = Icon::Preview});
     AddViewCommands();
 }
 
@@ -445,10 +454,15 @@ void MainWindow::AddSearchCommands()
     add(L"findInFolder", texts.findInFolder(), Icon::SearchFolder,
         {VirtualKey::F, VirtualKeyModifiers::Control | VirtualKeyModifiers::Shift},
         [](MainWindow& self) { self.FindInFolder(); });
-    add(L"findNext", texts.findNext(), Icon::Next, {VirtualKey::F3},
-        [](MainWindow& self) { self.m_services.search.SelectNext(); });
+    add(L"findNext", texts.findNext(), Icon::Next, {VirtualKey::F3}, [](MainWindow& self) {
+        self.ShowText();
+        self.m_services.search.SelectNext();
+    });
     add(L"findPrevious", texts.findPrevious(), Icon::Previous, {VirtualKey::F3, VirtualKeyModifiers::Shift},
-        [](MainWindow& self) { self.m_services.search.SelectPrevious(); });
+        [](MainWindow& self) {
+            self.ShowText();
+            self.m_services.search.SelectPrevious();
+        });
 }
 
 void MainWindow::Find(bool canReplace)
@@ -458,6 +472,7 @@ void MainWindow::Find(bool canReplace)
         ClosePages();
         Update();
     }
+    ShowText();
     m_findBar->Show(canReplace);
 }
 
@@ -742,33 +757,77 @@ void MainWindow::TogglePreview()
 {
     m_services.preview.Toggle();
     UpdatePreview();
+    m_statusBar->Update();
+}
+
+void MainWindow::ShowPreview(tystie::PreviewPlace place)
+{
+    m_services.preview.Show(place);
+    UpdatePreview();
+    m_statusBar->Update();
+}
+
+void MainWindow::ShowText()
+{
+    if (m_previewPlace == tystie::PreviewPlace::Alone)
+    {
+        ShowPreview(tystie::PreviewPlace::Beside);
+    }
 }
 
 void MainWindow::UpdatePreview()
 {
-    const bool isVisible = m_services.preview.IsVisible();
-    if (isVisible != (m_preview != nullptr))
+    using tystie::PreviewPlace;
+    const PreviewPlace place = m_services.preview.Place();
+    if (place != m_previewPlace)
     {
-        m_panes->IsSplit(isVisible);
-        if (isVisible)
+        const bool wasTextVisible = m_previewPlace != PreviewPlace::Alone;
+        const bool isTextVisible = place != PreviewPlace::Alone;
+        m_previewPlace = place;
+        const bool isVisible = place != PreviewPlace::Hidden;
+        m_panes->IsSplit(place == PreviewPlace::Beside);
+        const Visibility textVisibility = isTextVisible ? Visibility::Visible : Visibility::Collapsed;
+        for (const Controls::Border& host : {EditorHost(), SwatchesHost(), MarksHost()})
+        {
+            host.Visibility(textVisibility);
+        }
+        if (isVisible && !m_preview)
         {
             m_preview = std::make_unique<tystie::MarkdownView>(
-                m_services.preview, m_services.documents, WindowSurface().XamlRoot(),
+                m_services.preview, m_services.previewPictures, m_services.documents,
+                WindowSurface().XamlRoot(),
                 [&documents = m_services.documents](const std::wstring& path) {
                     documents.Open({.files = {path}});
                 },
                 m_services.scrolling, m_services.icons, m_services.errors);
-            const FrameworkElement element = m_preview->Element();
-            Controls::Grid::SetColumn(element, slipway::SplitPanes::Right);
-            TextAndPreview().Children().Append(element);
+            TextAndPreview().Children().Append(m_preview->Element());
             m_preview->Paint(ReadPalette());
         }
-        else
+        else if (!isVisible)
         {
             uint32_t index = 0;
             WI_VERIFY(TextAndPreview().Children().IndexOf(m_preview->Element(), index));
             TextAndPreview().Children().RemoveAt(index);
             m_preview.reset();
+        }
+        if (m_preview)
+        {
+            Controls::Grid::SetColumn(m_preview->Element(),
+                                      isTextVisible ? slipway::SplitPanes::Right : slipway::SplitPanes::Left);
+        }
+        // The text needs its size before anything can follow it.
+        TextAndPreview().UpdateLayout();
+        if (m_preview)
+        {
+            m_preview->FollowsText(isTextVisible);
+        }
+        if (!isTextVisible)
+        {
+            m_preview->Focus();
+        }
+        else if (!wasTextVisible)
+        {
+            m_services.documents.Active().editor->Focus();
         }
     }
     m_services.preview.Check();
@@ -857,6 +916,7 @@ void MainWindow::GoToLine()
         [weakSelf = get_weak()](size_t line) {
             if (const auto self = weakSelf.get())
             {
+                self->ShowText();
                 const tystie::Document& document = self->m_services.documents.Active();
                 document.editor->GoToLine(line);
                 document.editor->Focus();

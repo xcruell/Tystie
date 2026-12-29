@@ -4,6 +4,9 @@
 
 #include "Markdown/LinkTarget.h"
 #include "Markdown/MarkdownDocument.h"
+#include "Markdown/PictureContent.h"
+#include "Markdown/SvgDrawing.h"
+#include "Markdown/TextOutline.h"
 #include "TestFolder.h"
 
 using Microsoft::VisualStudio::CppUnitTestFramework::Assert;
@@ -68,10 +71,10 @@ public:
         Assert::IsTrue(spans.at(4) == MarkdownSpan{.text = L"d", .isStruckOut = true});
         Assert::IsTrue(spans.at(6) == MarkdownSpan{.kind = Span::Code, .text = L"e*"});
         Assert::IsTrue(spans.at(8) == MarkdownSpan{.text = L"f", .link = L"g.md"});
-        // HTML is never more than text.
-        Assert::AreEqual<std::wstring>(L" &A&unknown; <b>h</b>", spans.at(9).text);
-        Assert::IsTrue(spans.at(10).kind == Span::LineBreak);
-        Assert::AreEqual<std::wstring>(L"i", spans.at(11).text);
+        Assert::AreEqual<std::wstring>(L" &A&unknown; ", spans.at(9).text);
+        Assert::IsTrue(spans.at(10) == MarkdownSpan{.text = L"h", .isBold = true});
+        Assert::IsTrue(spans.at(11).kind == Span::LineBreak);
+        Assert::AreEqual<std::wstring>(L"i", spans.at(12).text);
     }
 
     TEST_METHOD(ReadsLists)
@@ -109,6 +112,123 @@ public:
             block.spans.at(0) ==
             MarkdownSpan{.kind = Span::Picture, .text = L"A b", .link = L"https://d.e", .source = L"c.png"});
         Assert::AreEqual<std::wstring>(L" f", block.spans.at(1).text);
+    }
+
+    TEST_METHOD(ReadsHtmlAroundMarkdown)
+    {
+        const std::string text =
+            "<div align=\"center\">\n\n<img src=\"a.svg\" width=\"112\" alt=\"Logo\">\n\n# Title\n\n"
+            "[![B](https://b.c/d)](e.md)\n\n</div>\n\nafter\n";
+        const std::vector<MarkdownBlock> blocks = ParseMarkdown(text);
+        Assert::AreEqual<size_t>(4, blocks.size());
+        Assert::IsTrue(
+            blocks[0].spans.at(0) ==
+            MarkdownSpan{.kind = Span::Picture, .text = L"Logo", .source = L"a.svg", .width = 112});
+        Assert::AreEqual(text.find("<img"), blocks[0].position.value());
+        Assert::IsTrue(blocks[1].kind == Block::Heading);
+        for (size_t index = 0; index < 3; ++index)
+        {
+            Assert::IsTrue(blocks[index].side == MarkdownBlock::Side::Center);
+        }
+        Assert::IsTrue(blocks[3].side == MarkdownBlock::Side::Left);
+    }
+
+    TEST_METHOD(ReadsHtmlBlocks)
+    {
+        const std::vector<MarkdownBlock> blocks =
+            ParseMarkdown("<h1 align=center>A &amp;\n  <em>b</em></h1>\n<p>c<br>d <a href='e.md'>f</a> <a "
+                          "href='g'>h</a></p><hr>"
+                          "<ul><li>i<li>j</ul><!-- hidden --><script>alert(1)</script>\n\n"
+                          "<details><summary>More</summary>\n\n- k\n\n</details>\n");
+        Assert::AreEqual<size_t>(7, blocks.size());
+        Assert::IsTrue(blocks[0].kind == Block::Heading && blocks[0].level == 1);
+        Assert::AreEqual<std::wstring>(L"A & ", blocks[0].spans.at(0).text);
+        Assert::IsTrue(blocks[0].spans.at(1) == MarkdownSpan{.text = L"b", .isItalic = true});
+        const std::vector<MarkdownSpan>& spans = blocks[1].spans;
+        Assert::IsTrue(spans.at(1).kind == Span::LineBreak);
+        Assert::IsTrue(spans.at(3) == MarkdownSpan{.text = L"f", .link = L"e.md"});
+        Assert::AreEqual<std::wstring>(L" ", spans.at(4).text);
+        Assert::IsTrue(blocks[2].kind == Block::Rule);
+        Assert::AreEqual<std::wstring>(L"\u2022 i", blocks[3].spans.at(0).text);
+        Assert::AreEqual<std::wstring>(L"\u2022 j", blocks[4].spans.at(0).text);
+        Assert::IsTrue(blocks[5].spans.at(0) == MarkdownSpan{.text = L"More", .isBold = true});
+        Assert::IsTrue(blocks[6].kind == Block::List);
+    }
+
+    TEST_METHOD(KeepsWhatIsNoKnownHtml)
+    {
+        Assert::AreEqual<std::wstring>(L"a <version> b < c", First("a <version> b < c").spans.at(0).text);
+        Assert::AreEqual<std::wstring>(L"<b>", First("`<b>`").spans.at(0).text);
+        // Not closed, not opened, or cut off.
+        Assert::IsTrue(First("<b>a").spans.at(0).isBold);
+        Assert::IsFalse(ParseMarkdown("<b>a\n\nb").at(1).spans.at(0).isBold);
+        Assert::AreEqual<size_t>(1, ParseMarkdown("</div></b></p>\n\na").size());
+        Assert::AreEqual<std::wstring>(L"<img src=\"a", First("<div><img src=\"a").spans.at(0).text);
+        // What a list opens ends with it.
+        const std::vector<MarkdownBlock> blocks = ParseMarkdown("- <center>\n\n  a\n\nb");
+        Assert::IsTrue(blocks.at(0).children.at(0).children.at(0).side == MarkdownBlock::Side::Center);
+        Assert::IsTrue(blocks.at(1).side == MarkdownBlock::Side::Left);
+    }
+
+    TEST_METHOD(ReadsNotices)
+    {
+        using enum MarkdownBlock::Notice;
+        const MarkdownBlock warning = First("> [!WARNING]\n> Text\n> more");
+        Assert::IsTrue(warning.notice == Warning);
+        Assert::AreEqual<std::wstring>(L"Text more", warning.children.at(0).spans.at(0).text);
+        const MarkdownBlock tip = First("> [!tip]\n>\n> - a");
+        Assert::IsTrue(tip.notice == Tip);
+        Assert::IsTrue(tip.children.size() == 1 && tip.children[0].kind == Block::List);
+        for (const char* text : {"> [!WARNING] a", "> a\n> [!NOTE]", "> [!OTHER]\n> a", "> **[!NOTE]**\n> a"})
+        {
+            Assert::IsFalse(First(text).notice.has_value());
+        }
+    }
+
+    TEST_METHOD(TurnsTextOfDrawingsIntoPaths)
+    {
+        const auto badge = PrepareSvg(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"92\" height=\"20\"><g fill=\"#fff\" "
+            "text-anchor=\"middle\" font-family=\"NoSuchFont,Verdana\" font-size=\"110\"><text x=\"300\" "
+            "y=\"140\" "
+            "transform=\"scale(.1)\" textLength=\"400\">A&amp;b</text><rect width=\"1\"/></g></svg>");
+        Assert::IsTrue(badge.has_value());
+        Assert::AreEqual(92.0, badge->width);
+        Assert::IsTrue(badge->svg.find("<text") == std::string::npos);
+        Assert::IsTrue(badge->svg.find("<path transform=\"scale(.1)\" d=\"M") != std::string::npos);
+        Assert::IsTrue(badge->svg.find("<rect") != std::string::npos);
+        Assert::AreEqual(128.0, PrepareSvg("<svg viewBox=\"0 0 128 64\"/>")->width);
+        for (const char* broken : {"", "text", "<html/>", "<svg><g></svg>", "<svg"})
+        {
+            Assert::IsFalse(PrepareSvg(broken).has_value());
+        }
+    }
+
+    TEST_METHOD(RecognizesDrawingsByContent)
+    {
+        const std::string drawing = "\xEF\xBB\xBF\n<svg width=\"5\"/>";
+        const auto read = ReadPicture(drawing);
+        Assert::IsTrue(read && read->isDrawing && read->width == 5);
+        const std::string other = "GIF89a";
+        Assert::IsTrue(ReadPicture(other) && !ReadPicture(other)->isDrawing);
+        const std::string page = "<!doctype html><html>";
+        Assert::IsFalse(ReadPicture(page).has_value());
+        const TestFolder folder;
+        Put(folder.Path() / L"a.svg", drawing);
+        Assert::IsTrue(ReadPictureFile((folder.Path() / L"a.svg").wstring()).HasValue());
+        Assert::IsFalse(ReadPictureFile((folder.Path() / L"b.svg").wstring()).HasValue());
+    }
+
+    TEST_METHOD(PlacesOutlines)
+    {
+        const TextFont font{.families = L"Segoe UI", .size = 10};
+        const auto endOf = [&](std::wstring_view anchor, std::optional<double> length) {
+            return OutlineText(font, L"abc", anchor, {.x = 100, .length = length}).end;
+        };
+        Assert::AreEqual(120.0, endOf(L"start", 20), 0.01);
+        Assert::AreEqual(110.0, endOf(L"middle", 20), 0.01);
+        Assert::AreEqual(100.0, endOf(L"end", {}), 0.01);
+        Assert::IsTrue(OutlineText(font, L"", L"", {}).path.empty());
     }
 
     TEST_METHOD(LimitsLevels)

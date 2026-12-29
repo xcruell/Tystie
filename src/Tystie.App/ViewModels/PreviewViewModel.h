@@ -6,6 +6,15 @@
 namespace tystie
 {
 
+enum class PreviewPlace
+{
+    // Only the text.
+    Hidden,
+    Beside,
+    // Only the preview.
+    Alone,
+};
+
 // The active document as Markdown, read in the background while the user types. Use it only on the UI thread.
 class PreviewViewModel
 {
@@ -18,6 +27,10 @@ public:
         // Links are relative to it. Empty for a text that is not saved.
         std::wstring documentPath;
         bool isTooLarge{};
+        // The user allows it.
+        bool loadsPictures{};
+        // The document is changing.
+        bool isWhileTyping{};
     };
 
     PreviewViewModel(DocumentsViewModel& documents, UserSettings& settings, slipway::ErrorReporter& errors);
@@ -30,8 +43,10 @@ public:
 
     // Whether the active document is one that has a preview.
     [[nodiscard]] bool IsAvailable() const;
-    // It is available, and the user wants to see it.
-    [[nodiscard]] bool IsVisible() const;
+    // Hidden if the active document has none.
+    [[nodiscard]] PreviewPlace Place() const;
+    void Show(PreviewPlace place);
+    // Shows it where it was last, or hides it.
     void Toggle();
 
     // Reads the text again if it is another one.
@@ -40,7 +55,7 @@ public:
     [[nodiscard]] const std::shared_ptr<const Preview>& Result() const noexcept;
 
 private:
-    winrt::fire_and_forget ReadInBackground();
+    winrt::fire_and_forget ReadInBackground(bool isWhileTyping);
 
     // What a preview was made of.
     struct State
@@ -48,6 +63,7 @@ private:
         const EditorView* editor{};
         uint64_t version{};
         std::wstring path;
+        bool loadsPictures{};
 
         [[nodiscard]] bool operator==(const State&) const = default;
     };

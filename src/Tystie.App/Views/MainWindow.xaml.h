@@ -82,6 +82,9 @@ private:
     void UpdateStartPage();
     void UpdateSwatches();
     void TogglePreview();
+    void ShowPreview(tystie::PreviewPlace place);
+    // For something that happens in the text, while only the preview is visible.
+    void ShowText();
     // Shows or hides it, depending on the active document.
     void UpdatePreview();
 
@@ -105,6 +108,8 @@ private:
     std::unique_ptr<slipway::SplitPanes> m_panes;
     // Only while it is visible.
     std::unique_ptr<tystie::MarkdownView> m_preview;
+    // As it is on the screen.
+    tystie::PreviewPlace m_previewPlace{};
     tystie::MatchMarks m_marks;
     // What m_marks shows.
     std::shared_ptr<const tystie::SearchViewModel::Matches> m_shownMatches;

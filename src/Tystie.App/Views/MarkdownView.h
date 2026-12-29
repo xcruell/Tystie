@@ -11,7 +11,7 @@ class MarkdownView
 {
 public:
     // openFile gets the path of a file that a link leads to.
-    MarkdownView(PreviewViewModel& preview, DocumentsViewModel& documents,
+    MarkdownView(PreviewViewModel& preview, PreviewPictures& pictures, DocumentsViewModel& documents,
                  winrt::Microsoft::UI::Xaml::XamlRoot const& root,
                  std::function<void(std::wstring path)> openFile, slipway::WheelScrolling& scrolling,
                  slipway::IconProvider& icons, slipway::ErrorReporter& errors);
@@ -25,6 +25,9 @@ public:
     void Update();
     // Scrolls to what the text shows, if that is something else than before.
     void Follow();
+    // Off while the text is hidden, because it has no place on the screen then.
+    void FollowsText(bool followsText);
+    void Focus() const;
 
 private:
     // Creates the missing elements for a moment, and the others later: many of them take seconds.
@@ -36,6 +39,7 @@ private:
     [[nodiscard]] double OffsetOf(size_t block) const;
 
     PreviewViewModel& m_preview;
+    PreviewPictures& m_pictures;
     DocumentsViewModel& m_documents;
     std::function<void(std::wstring)> m_openFile;
     slipway::ErrorReporter& m_errors;
@@ -51,6 +55,7 @@ private:
     winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer::Tick_revoker m_fillingRevoker;
     winrt::Microsoft::UI::Xaml::FrameworkElement::SizeChanged_revoker m_sizeRevoker;
     std::optional<size_t> m_followed;
+    bool m_followsText{true};
 };
 
 } // namespace tystie

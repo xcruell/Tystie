@@ -32,6 +32,9 @@ inline constexpr slipway::IconName FollowLog{L"fluent-color/data-line"};
 inline constexpr slipway::IconName Preview{L"fluent-color/book-open"};
 inline constexpr slipway::IconName Picture{L"fluent-color/image"};
 inline constexpr slipway::IconName PictureMissing{L"fluent-color/image-off"};
+inline constexpr slipway::IconName Tip{L"fluent-color/lightbulb"};
+inline constexpr slipway::IconName Important{L"fluent-color/alert-badge"};
+inline constexpr slipway::IconName Caution{L"fluent-color/error-circle"};
 inline constexpr slipway::IconName Compare{L"fluent-color/content-view"};
 
 } // namespace Icon

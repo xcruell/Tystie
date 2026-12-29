@@ -2,6 +2,7 @@
 
 #include "Editor/EditorView.h"
 #include "Slipway/Themes/IconProvider.h"
+#include "ViewModels/PreviewPictures.h"
 #include "ViewModels/PreviewViewModel.h"
 
 namespace tystie
@@ -15,8 +16,8 @@ public:
 
     // followLink gets a link as the document says it.
     MarkdownElements(winrt::Microsoft::UI::Xaml::XamlRoot const& root, const LanguageCatalog& languages,
-                     std::function<void(std::wstring link)> followLink, slipway::IconProvider& icons,
-                     slipway::ErrorReporter& errors);
+                     std::function<void(std::wstring link)> followLink, PreviewPictures& pictures,
+                     slipway::IconProvider& icons, slipway::ErrorReporter& errors);
 
     // Elements that exist already keep their colors.
     void Paint(const SyntaxPalette& colors);
@@ -43,12 +44,17 @@ private:
     [[nodiscard]] Element CreateCode(const MarkdownBlock& code) const;
     [[nodiscard]] Element CreatePicture(const MarkdownSpan& picture,
                                         const PreviewViewModel::Preview& preview) const;
+    // image leads to the link of the picture, if it has one.
+    [[nodiscard]] Element AddLink(const MarkdownSpan& picture,
+                                  winrt::Microsoft::UI::Xaml::Controls::Image const& image,
+                                  const std::wstring& documentPath) const;
     // Instead of a picture that cannot be shown, or must not be loaded.
     [[nodiscard]] Element CreatePlaceholder(const MarkdownSpan& picture,
                                             const std::wstring& documentPath) const;
 
     const LanguageCatalog& m_languages;
     std::function<void(std::wstring)> m_followLink;
+    PreviewPictures& m_pictures;
     slipway::IconProvider& m_icons;
     slipway::ErrorReporter& m_errors;
     // Never visible. Colors the code.

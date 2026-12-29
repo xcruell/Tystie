@@ -36,13 +36,18 @@ winrt::fire_and_forget OpenInBrowser(winrt::Windows::Foundation::Uri address, sl
 
 } // namespace
 
-MarkdownView::MarkdownView(PreviewViewModel& preview, DocumentsViewModel& documents, XamlRoot const& root,
+MarkdownView::MarkdownView(PreviewViewModel& preview, PreviewPictures& pictures,
+                           DocumentsViewModel& documents, XamlRoot const& root,
                            std::function<void(std::wstring path)> openFile,
                            slipway::WheelScrolling& scrolling, slipway::IconProvider& icons,
                            slipway::ErrorReporter& errors)
-    : m_preview{preview}, m_documents{documents}, m_openFile{std::move(openFile)}, m_errors{errors},
-      m_elements{root, documents.Languages(), [this](const std::wstring& link) { FollowLink(link); }, icons,
-                 errors},
+    : m_preview{preview}, m_pictures{pictures}, m_documents{documents}, m_openFile{std::move(openFile)},
+      m_errors{errors}, m_elements{root,
+                                   documents.Languages(),
+                                   [this](const std::wstring& link) { FollowLink(link); },
+                                   pictures,
+                                   icons,
+                                   errors},
       m_filling{winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread().CreateTimer()}
 {
     m_filling.Interval(std::chrono::milliseconds{1});
@@ -101,7 +106,8 @@ void MarkdownView::Update()
     const std::vector<MarkdownBlock>& blocks = preview->blocks;
     size_t same = 0;
     size_t sameAtEnd = 0;
-    if (m_shown && m_shown->documentPath == preview->documentPath && m_shown->pictures == preview->pictures)
+    if (m_shown && m_shown->documentPath == preview->documentPath && m_shown->pictures == preview->pictures &&
+        m_shown->loadsPictures == preview->loadsPictures)
     {
         const auto old = [this](size_t element) -> const MarkdownBlock& {
             return m_shown
@@ -122,6 +128,14 @@ void MarkdownView::Update()
     while (elements.Size() > same + sameAtEnd)
     {
         elements.RemoveAt(elements.Size() - 1 - static_cast<uint32_t>(sameAtEnd));
+    }
+    if (preview->isWhileTyping)
+    {
+        m_pictures.Hesitate();
+    }
+    if (!m_followsText && (!m_shown || m_shown->documentPath != preview->documentPath))
+    {
+        ScrollTo(0);
     }
     m_shown = preview;
     m_firstMissing = same;
@@ -161,7 +175,7 @@ void MarkdownView::Follow()
 {
     const EditorView& editor = *m_documents.Active().editor;
     const size_t position = editor.VisibleRange().start;
-    if (!m_shown || m_followed == position)
+    if (!m_shown || !m_followsText || m_followed == position)
     {
         return;
     }
@@ -193,6 +207,19 @@ void MarkdownView::Follow()
     const double share =
         end > start ? static_cast<double>(position - start) / static_cast<double>(end - start) : 0;
     ScrollTo(top + std::min(share, 1.0) * (OffsetOf(behind) - top));
+}
+
+void MarkdownView::FollowsText(bool followsText)
+{
+    m_followsText = followsText;
+    m_followed.reset();
+    Follow();
+}
+
+void MarkdownView::Focus() const
+{
+    // Then the keys scroll.
+    static_cast<void>(m_scroller.Focus(FocusState::Programmatic));
 }
 
 void MarkdownView::ScrollTo(double offset) const

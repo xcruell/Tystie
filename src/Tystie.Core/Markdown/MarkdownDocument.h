@@ -29,6 +29,8 @@ struct MarkdownSpan
     std::wstring link;
     // Where a picture is, as it is written.
     std::wstring source;
+    // How wide the document wants the picture, in effective pixels.
+    std::optional<unsigned> width;
 
     [[nodiscard]] bool operator==(const MarkdownSpan&) const = default;
 };
@@ -58,6 +60,16 @@ struct MarkdownBlock
         Right,
     };
 
+    // A quote that GitHub shows as a notice.
+    enum class Notice
+    {
+        Note,
+        Tip,
+        Important,
+        Warning,
+        Caution,
+    };
+
     Kind kind{};
     // For a heading, from 1 to 6.
     unsigned level{};
@@ -65,7 +77,9 @@ struct MarkdownBlock
     std::optional<unsigned> firstNumber;
     // Only for an item that can be ticked off.
     std::optional<bool> isDone;
-    // For a cell.
+    // For a quote.
+    std::optional<Notice> notice;
+    // For a cell, a paragraph, a heading and a table.
     Side side{};
     bool isInHeader{};
     // The language of code, as it is written.
@@ -81,7 +95,8 @@ struct MarkdownBlock
     [[nodiscard]] bool operator==(const MarkdownBlock& other) const;
 };
 
-// text is UTF-8 with up to 4 GB. HTML in it counts as ordinary text.
+// text is UTF-8 with up to 4 GB. Common HTML is read as what it
+// shows, such as pictures, headings and formats. Nothing in it ever runs, and unknown tags remain text.
 [[nodiscard]] std::vector<MarkdownBlock> ParseMarkdown(std::string_view text);
 
 // What a link like #my-heading calls a heading, in the way that GitHub does. The same one again gets a

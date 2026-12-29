@@ -60,8 +60,8 @@ StatusBar::StatusBar(DocumentsViewModel& documents, const PreviewViewModel& prev
     }
     const Texts& texts = CurrentTexts();
     m_place = AddField(0, texts.goToLine(), std::move(actions.goToLine));
-    m_previewSwitch = AddField(2, texts.preview(), std::move(actions.togglePreview));
-    Show(m_previewSwitch, texts.preview());
+    m_showPreview = std::move(actions.showPreview);
+    m_previewPlace = AddField(2, texts.preview(), [this] { ShowPreviewPlaces(); });
     m_wrapSwitch = AddField(3, texts.wordWrap(), std::move(actions.toggleWrap));
     m_language = AddField(4, texts.language(), [this] { ShowLanguages(); });
     m_lineEnding = AddField(5, texts.lineEndings(), [this] { ShowLineEndings(); });
@@ -109,7 +109,12 @@ void StatusBar::Update()
         place += L"   " + texts.selected(caret.selectedCharacters);
     }
     Show(m_place, place);
-    m_previewSwitch.button.Visibility(m_preview.IsAvailable() ? Visibility::Visible : Visibility::Collapsed);
+    m_previewPlace.button.Visibility(m_preview.IsAvailable() ? Visibility::Visible : Visibility::Collapsed);
+    const PreviewPlace previewPlace = m_preview.Place();
+    Show(m_previewPlace,
+         previewPlace == PreviewPlace::Alone
+             ? std::wstring{texts.previewOnly()}
+             : (previewPlace == PreviewPlace::Beside ? L"\u2713 " : L"") + std::wstring{texts.preview()});
     Show(m_wrapSwitch, (m_view.wraps ? L"\u2713 " : L"") + std::wstring{texts.wordWrap()});
     Show(m_language, document.language ? document.language->name : texts.plainText());
     const wchar_t* ending = NameOf(document.lineEnding);
@@ -117,6 +122,20 @@ void StatusBar::Update()
     Show(m_encoding, tystie::NameOf(document.encoding));
     m_lineEnding.button.IsEnabled(!document.isFollowed);
     m_encoding.button.IsEnabled(!document.isFollowed);
+}
+
+void StatusBar::ShowPreviewPlaces() const
+{
+    const Texts& texts = CurrentTexts();
+    slipway::CommandMenu menu{m_icons, m_errors};
+    for (const auto& [place, name] : {std::pair{PreviewPlace::Hidden, texts.textOnly()},
+                                      std::pair{PreviewPlace::Beside, texts.textAndPreview()},
+                                      std::pair{PreviewPlace::Alone, texts.previewOnly()}})
+    {
+        menu.Append(menu.CreateEntry(
+            CreateOption(name, m_preview.Place() == place, [show = m_showPreview, place] { show(place); })));
+    }
+    menu.Show(m_previewPlace.button, std::nullopt);
 }
 
 void StatusBar::ShowLineEndings() const

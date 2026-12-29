@@ -3,9 +3,9 @@
 
 #include "Language/Texts.h"
 #include "Markdown/LinkTarget.h"
-#include "Slipway.Core/Domain/FileAddress.h"
 #include "Slipway.Core/Platform/Utf8.h"
 #include "Slipway/Controls/StyledElements.h"
+#include "Slipway/Themes/PictureBitmap.h"
 #include "Slipway/Themes/ThemeResource.h"
 #include "Themes/Icons.h"
 
@@ -74,6 +74,89 @@ bool CanFollow(const std::wstring& link, const std::wstring& documentPath)
     }
 }
 
+// Shows placeholder instead if the content is no image that Windows can read. wanted is the width in the
+// document.
+winrt::fire_and_forget ShowContent(Image image, std::shared_ptr<const PictureContent> content,
+                                   std::optional<unsigned> wanted, winrt::weak_ref<Border> weakHost,
+                                   FrameworkElement placeholder, slipway::ErrorReporter& errors)
+{
+    try
+    {
+        const auto stream = slipway::StreamOf(content->bytes);
+        double width = content->width;
+        bool isShown = true;
+        if (content->isDrawing)
+        {
+            const Media::Imaging::SvgImageSource source;
+            image.Source(source);
+            isShown =
+                co_await source.SetSourceAsync(stream) == Media::Imaging::SvgImageSourceLoadStatus::Success;
+        }
+        else
+        {
+            const Media::Imaging::BitmapImage source;
+            image.Source(source);
+            try
+            {
+                co_await source.SetSourceAsync(stream);
+            }
+            catch (const winrt::hresult_error&)
+            {
+                isShown = false;
+            }
+            width = source.PixelWidth();
+        }
+        if (wanted)
+        {
+            width = *wanted;
+        }
+        // Without a limit it would fill the page.
+        if (width > 0)
+        {
+            image.MaxWidth(width);
+        }
+        if (const auto host = weakHost.get(); host && !isShown)
+        {
+            host.Child(placeholder);
+        }
+    }
+    catch (...)
+    {
+        errors.ReportCurrentException(ErrorContext);
+    }
+}
+
+// How a notice of GitHub looks and is called.
+struct NoticeLook
+{
+    slipway::IconName icon;
+    const wchar_t* name;
+    slipway::ColorValue color;
+};
+
+NoticeLook LookOf(MarkdownBlock::Notice notice, const SyntaxPalette& colors)
+{
+    const Texts& texts = CurrentTexts();
+    const auto colorOf = [&colors](SyntaxRole role) {
+        const auto color = colors.syntax.find(role);
+        return color == colors.syntax.end() ? colors.text : color->second;
+    };
+    switch (notice)
+    {
+    case MarkdownBlock::Notice::Note:
+        return {Icon::Properties, texts.notice(), colors.link};
+    case MarkdownBlock::Notice::Tip:
+        return {Icon::Tip, texts.tip(), colorOf(SyntaxRole::String)};
+    case MarkdownBlock::Notice::Important:
+        return {Icon::Important, texts.important(), colorOf(SyntaxRole::Keyword)};
+    case MarkdownBlock::Notice::Warning:
+        return {Icon::Warning, texts.warning(), colorOf(SyntaxRole::Warning)};
+    case MarkdownBlock::Notice::Caution:
+        return {Icon::Caution, texts.caution(), colorOf(SyntaxRole::Error)};
+    }
+    FAIL_FAST();
+}
+
 // Code within a text lies on a plate of its own.
 void HighlightCode(RichTextBlock const& text, const std::vector<MarkdownSpan>& spans,
                    const SyntaxPalette& colors)
@@ -123,9 +206,10 @@ ColumnDefinition CreateColumn(double width, GridUnitType unit)
 
 MarkdownElements::MarkdownElements(XamlRoot const& root, const LanguageCatalog& languages,
                                    std::function<void(std::wstring link)> followLink,
-                                   slipway::IconProvider& icons, slipway::ErrorReporter& errors)
-    : m_languages{languages}, m_followLink{std::move(followLink)}, m_icons{icons}, m_errors{errors},
-      m_code{std::make_unique<EditorView>(root, errors)}
+                                   PreviewPictures& pictures, slipway::IconProvider& icons,
+                                   slipway::ErrorReporter& errors)
+    : m_languages{languages}, m_followLink{std::move(followLink)}, m_pictures{pictures}, m_icons{icons},
+      m_errors{errors}, m_code{std::make_unique<EditorView>(root, errors)}
 {
 }
 
@@ -189,6 +273,7 @@ RichTextBlock MarkdownElements::CreateText(const MarkdownBlock& block, const wch
 {
     const RichTextBlock text;
     ApplyStyle(text, style);
+    text.TextAlignment(AlignmentOf(block.side));
     const Documents::Paragraph paragraph;
     for (size_t next = 0; next < block.spans.size();)
     {
@@ -282,7 +367,21 @@ FrameworkElement MarkdownElements::CreateQuote(const MarkdownBlock& quote,
 {
     const Border border;
     ApplyStyle(border, L"MarkdownQuoteStyle");
-    border.Child(CreateAll(quote.children, preview));
+    const Panel content = CreateAll(quote.children, preview);
+    if (quote.notice)
+    {
+        const NoticeLook look = LookOf(*quote.notice, m_colors);
+        const auto brush = CreateBrush(look.color);
+        border.BorderBrush(brush);
+        const Panel heading;
+        ApplyStyle(heading, L"FindRowStyle");
+        const TextBlock name = slipway::CreateText(look.name, L"MarkdownNoticeStyle");
+        name.Foreground(brush);
+        heading.Children().Append(slipway::CreateIcon(m_icons.Get(look.icon), L"MarkSize"));
+        heading.Children().Append(name);
+        content.Children().InsertAt(0, heading);
+    }
+    border.Child(content);
     return border;
 }
 
@@ -300,6 +399,11 @@ FrameworkElement MarkdownElements::CreateTable(const MarkdownBlock& table,
     std::vector<Column> columns;
     const Grid grid;
     ApplyStyle(grid, L"MarkdownTableStyle");
+    if (table.side != MarkdownBlock::Side::Left)
+    {
+        grid.HorizontalAlignment(table.side == MarkdownBlock::Side::Center ? HorizontalAlignment::Center
+                                                                           : HorizontalAlignment::Right);
+    }
     for (size_t index = 0; index < table.children.size(); ++index)
     {
         RowDefinition row;
@@ -324,7 +428,6 @@ FrameworkElement MarkdownElements::CreateTable(const MarkdownBlock& table,
             columns[column].text = std::clamp(length, columns[column].text, Widest);
             const RichTextBlock text = CreateText(
                 cell, cell.isInHeader ? L"MarkdownHeaderCellStyle" : L"MarkdownTextStyle", preview);
-            text.TextAlignment(AlignmentOf(cell.side));
             const Border border;
             ApplyStyle(border, L"MarkdownCellStyle");
             border.Child(text);
@@ -395,48 +498,60 @@ FrameworkElement MarkdownElements::CreateCode(const MarkdownBlock& code) const
 FrameworkElement MarkdownElements::CreatePicture(const MarkdownSpan& picture,
                                                  const PreviewViewModel::Preview& preview) const
 {
+    const LinkTarget target = ReadLink(picture.source, preview.documentPath);
     const auto file = preview.pictures.find(picture.source);
-    if (file == preview.pictures.end())
+    const bool isFile = file != preview.pictures.end();
+    const Element placeholder = CreatePlaceholder(picture, preview.documentPath);
+    if (!isFile && (!preview.loadsPictures || target.kind != LinkTarget::Kind::Web))
     {
-        return CreatePlaceholder(picture, preview.documentPath);
+        return placeholder;
     }
-    const Border host;
     const Image image;
     ApplyStyle(image, L"MarkdownPictureStyle");
     Automation::AutomationProperties::SetName(image, picture.text);
-    const winrt::Windows::Foundation::Uri address{slipway::FileAddress(file->second)};
+    const Element shown = AddLink(picture, image, preview.documentPath);
+    const Border host;
+    host.Child(placeholder);
     // Loading can end after the preview is gone.
-    const auto showPlaceholder = [placeholder = CreatePlaceholder(picture, preview.documentPath),
-                                  weakHost = winrt::make_weak(host)](auto&&, auto&&) {
-        if (const auto border = weakHost.get())
+    const auto complete = [weakHost = winrt::make_weak(host), shown, image, placeholder,
+                           width = picture.width,
+                           &errors = m_errors](std::shared_ptr<const PictureContent> content) {
+        const auto border = weakHost.get();
+        if (border && content)
         {
-            border.Child(placeholder);
+            border.Child(shown);
+            ShowContent(image, std::move(content), width, border, placeholder, errors);
         }
     };
-    if (std::filesystem::path{file->second}.extension() == L".svg")
+    if (isFile)
     {
-        const Media::Imaging::SvgImageSource source{address};
-        source.OpenFailed(showPlaceholder);
-        image.Source(source);
+        m_pictures.LoadFile(file->second, complete);
     }
     else
     {
-        const Media::Imaging::BitmapImage source;
-        // The file may be another one than before.
-        source.CreateOptions(Media::Imaging::BitmapCreateOptions::IgnoreImageCache);
-        // Small ones are not enlarged.
-        source.ImageOpened([weakImage = winrt::make_weak(image)](auto const& sender, auto&&) {
-            if (const auto opened = weakImage.get())
-            {
-                opened.MaxWidth(sender.template as<Media::Imaging::BitmapImage>().PixelWidth());
-            }
-        });
-        source.ImageFailed(showPlaceholder);
-        source.UriSource(address);
-        image.Source(source);
+        m_pictures.Load(
+            target.value, [weakHost = winrt::make_weak(host)] { return weakHost.get() != nullptr; },
+            complete);
     }
-    host.Child(image);
     return host;
+}
+
+FrameworkElement MarkdownElements::AddLink(const MarkdownSpan& picture, Image const& image,
+                                           const std::wstring& documentPath) const
+{
+    if (picture.link.empty() || !CanFollow(picture.link, documentPath))
+    {
+        return image;
+    }
+    const Button button;
+    ApplyStyle(button, L"MarkdownPictureLinkStyle");
+    button.Content(image);
+    ToolTipService::SetToolTip(button, winrt::box_value(picture.link));
+    Automation::AutomationProperties::SetName(button, picture.text);
+    button.Click([this, target = picture.link](auto&&, auto&&) {
+        m_errors.Guard(ErrorContext, [&] { m_followLink(target); });
+    });
+    return button;
 }
 
 FrameworkElement MarkdownElements::CreatePlaceholder(const MarkdownSpan& picture,

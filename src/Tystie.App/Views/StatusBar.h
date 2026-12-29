@@ -14,7 +14,7 @@ public:
     struct Actions
     {
         std::function<void()> goToLine;
-        std::function<void()> togglePreview;
+        std::function<void(PreviewPlace)> showPreview;
         std::function<void()> toggleWrap;
     };
 
@@ -35,6 +35,7 @@ private:
 
     [[nodiscard]] Field AddField(int column, const wchar_t* name, std::function<void()> click);
     static void Show(const Field& field, std::wstring_view text);
+    void ShowPreviewPlaces() const;
     void ShowEncodings() const;
     void ShowLanguages() const;
     void ShowLineEndings() const;
@@ -48,7 +49,8 @@ private:
     winrt::Microsoft::UI::Xaml::Controls::Grid m_bar;
     Field m_place;
     // Only for a text that has one.
-    Field m_previewSwitch;
+    Field m_previewPlace;
+    std::function<void(PreviewPlace)> m_showPreview;
     Field m_wrapSwitch;
     Field m_language;
     Field m_lineEnding;

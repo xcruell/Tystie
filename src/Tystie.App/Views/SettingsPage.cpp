@@ -72,11 +72,15 @@ void SettingsPage::ShowEditor()
     const Texts& texts = CurrentTexts();
     UserSettings& settings = m_services.settings;
     const auto view = slipway::AddCard(m_page->Page(), m_services.sections, texts.view(), L"settings.view");
-    const auto addSwitch = [&](const wchar_t* name, bool ViewSettings::* value) {
-        view.Children().Append(slipway::CreateSwitchButton(
+    const auto addSwitchTo = [&](const winrt::Microsoft::UI::Xaml::Controls::StackPanel& card,
+                                 const wchar_t* name, bool ViewSettings::* value) {
+        card.Children().Append(slipway::CreateSwitchButton(
             name, settings.Current().view.*value, m_services.errors, [&settings, value](bool isOn) {
                 settings.Change([&](Settings& all) { all.view.*value = isOn; });
             }));
+    };
+    const auto addSwitch = [&](const wchar_t* name, bool ViewSettings::* value) {
+        addSwitchTo(view, name, value);
     };
     addSwitch(texts.lineNumbers(), &ViewSettings::showsLineNumbers);
     addSwitch(texts.folding(), &ViewSettings::folds);
@@ -85,6 +89,10 @@ void SettingsPage::ShowEditor()
     addSwitch(texts.indentGuides(), &ViewSettings::showsIndentation);
     addSwitch(texts.colorCodes(), &ViewSettings::showsColors);
     addSwitch(texts.wordWrap(), &ViewSettings::wraps);
+    const auto preview =
+        slipway::AddCard(m_page->Page(), m_services.sections, texts.preview(), L"settings.preview");
+    addSwitchTo(preview, texts.loadPictures(), &ViewSettings::loadsPictures);
+    slipway::AddHint(preview, texts.loadPicturesHint());
     const auto recovery =
         slipway::AddCard(m_page->Page(), m_services.sections, texts.recovery(), L"settings.recovery");
     slipway::AddHint(recovery, texts.recoveryHint());

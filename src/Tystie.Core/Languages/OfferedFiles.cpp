@@ -55,7 +55,7 @@ std::vector<slipway::FileType> OfferedFiles(const LanguageCatalog& catalog,
     std::vector<slipway::FileType> types;
     for (const Kind& kind : Kinds())
     {
-        types.push_back({kind.id, kind.name, icons / L"file-types" / (std::wstring{kind.id} + L".ico"), {}});
+        types.push_back({kind.id, kind.name, icons / L"files" / (std::wstring{kind.id} + L".ico"), {}});
     }
     types.front().extensions = {L"txt", L"text"};
     for (const LanguageDefinition& language : catalog.All())

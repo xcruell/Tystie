@@ -16,6 +16,10 @@ languages come from Slipway, see its `docs/parts.md`. Files are only written wit
 | `Languages/OfferedFiles` | The file types for which Windows may offer Tystie, with their icons |
 | `Search/` | Finding and replacing in a text, in files and in folders. `PatternMatcher` is the only class that knows PCRE2. |
 | `Markdown/MarkdownDocument` | Turning Markdown into a tree. The only class that knows md4c. |
+| `Markdown/MarkdownTree` | Building that tree, including the HTML that is common in README files, and notices such as `[!WARNING]` |
+| `Markdown/HtmlPieces` | Splitting HTML into tags and text. Leaves out scripts, styles and comments. |
+| `Markdown/PictureContent` | Reading a picture of a document from a file or, if the user allows it, from the internet |
+| `Markdown/SvgDrawing`, `Markdown/TextOutline` | Preparing drawings for WinUI, which cannot draw text in SVG: text becomes shapes |
 | `Markdown/LinkTarget` | Where a link leads, and which pictures may be shown |
 | `Logs/LogClassifier` | How bad a line of a log is. Lines of a stack trace belong to the error above. |
 | `Logs/LogFollower` | Reading what is added to files, on one thread for all |
@@ -38,7 +42,8 @@ languages come from Slipway, see its `docs/parts.md`. Files are only written wit
 | `ViewModels/SessionViewModel` | Backing up while typing, and bringing everything back at the start |
 | `ViewModels/SearchViewModel` | The search in the active document |
 | `ViewModels/FolderSearchViewModel` | The search in a folder, and replacing what was chosen |
-| `ViewModels/PreviewViewModel` | Reading the active document as Markdown in the background while typing |
+| `ViewModels/PreviewViewModel` | Reading the active document as Markdown in the background while typing, and whether the preview is hidden, beside the text or alone |
+| `ViewModels/PreviewPictures` | Loading the pictures of the preview, a few at the same time, and remembering those from the internet |
 | `ViewModels/CompareViewModel` | Two texts and their comparison, calculated in the background |
 | `ViewModels/Attempt` | Carrying an error from a background thread back |
 | `Views/DocumentDialogs` | Those questions as dialogs, and choosing files |
@@ -84,9 +89,13 @@ languages come from Slipway, see its `docs/parts.md`. Files are only written wit
   They are a shortcut for the mouse. The color can always be typed.
 - **PCRE2 and md4c are compiled along, unchanged.** `external/` names their versions. PCRE2 runs without its JIT
   compiler. A pattern that needs too many attempts or too much memory ends with a message instead of a frozen window.
-- **The preview consists of ordinary elements, not of a browser.** Raw HTML stays text and nothing is loaded from the
-  internet. Pictures are only shown from the drive of the document, because even looking for one on another computer
-  tells that computer something. Links never start a program.
+- **The preview consists of ordinary elements, not of a browser.** Known HTML tags become the same
+  elements as Markdown, all others stay text, and scripts never run. Pictures are shown from the drive of the
+  document, because even looking for one on another computer tells that computer something. Pictures from the
+  internet are loaded only if the user turns that on, only over HTTPS, and not while an address is being typed.
+  Links never start a program.
+- **The icons for files are in `icons/files`.** Windows remembers icons by their path. If they look different one day,
+  they need another folder.
 - **The preview is built in moments of 12 ms**, and blocks that did not change keep their elements. Above 256 KB there
   is none: every block costs memory.
 - **Code never looks up a brush by name.** It would get the color of Windows, although the window can be light while

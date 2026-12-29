@@ -25,6 +25,7 @@
 #include "ViewModels/DocumentsViewModel.h"
 #include "ViewModels/CompareViewModel.h"
 #include "ViewModels/FolderSearchViewModel.h"
+#include "ViewModels/PreviewPictures.h"
 #include "ViewModels/PreviewViewModel.h"
 #include "ViewModels/SearchViewModel.h"
 #include "ViewModels/SessionViewModel.h"
@@ -69,6 +70,7 @@ struct Services
     FolderSearchViewModel folderSearch{documents, errors};
     CompareViewModel compare{notices, errors};
     PreviewViewModel preview{documents, settings, errors};
+    PreviewPictures previewPictures{errors};
     SessionViewModel session{slipway::LocalDataDirectory(Identity) / L"session", documents, notices, errors};
 
     [[nodiscard]] std::vector<slipway::FileType> OfferedFiles() const
