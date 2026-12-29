@@ -44,27 +44,28 @@ slipway::Command CreateOption(std::wstring name, bool isChecked, std::function<v
 
 } // namespace
 
-StatusBar::StatusBar(DocumentsViewModel& documents, const PreviewViewModel& preview,
-                     std::function<void()> goToLine, std::function<void()> togglePreview,
-                     slipway::IconProvider& icons, slipway::ErrorReporter& errors)
-    : m_documents{documents}, m_preview{preview}, m_icons{icons}, m_errors{errors}
+StatusBar::StatusBar(DocumentsViewModel& documents, const PreviewViewModel& preview, const ViewSettings& view,
+                     Actions actions, slipway::IconProvider& icons, slipway::ErrorReporter& errors)
+    : m_documents{documents}, m_preview{preview}, m_view{view}, m_icons{icons}, m_errors{errors}
 {
     m_bar.Height(slipway::ThemeResource<double>(L"StatusBarHeight"));
     for (const auto& [width, unit] : {std::pair{0.0, GridUnitType::Auto}, std::pair{1.0, GridUnitType::Star},
                                       std::pair{0.0, GridUnitType::Auto}, std::pair{0.0, GridUnitType::Auto},
-                                      std::pair{0.0, GridUnitType::Auto}, std::pair{0.0, GridUnitType::Auto}})
+                                      std::pair{0.0, GridUnitType::Auto}, std::pair{0.0, GridUnitType::Auto},
+                                      std::pair{0.0, GridUnitType::Auto}})
     {
         ColumnDefinition column;
         column.Width({width, unit});
         m_bar.ColumnDefinitions().Append(column);
     }
     const Texts& texts = CurrentTexts();
-    m_place = AddField(0, texts.goToLine(), std::move(goToLine));
-    m_previewSwitch = AddField(2, texts.preview(), std::move(togglePreview));
+    m_place = AddField(0, texts.goToLine(), std::move(actions.goToLine));
+    m_previewSwitch = AddField(2, texts.preview(), std::move(actions.togglePreview));
     Show(m_previewSwitch, texts.preview());
-    m_language = AddField(3, texts.language(), [this] { ShowLanguages(); });
-    m_lineEnding = AddField(4, texts.lineEndings(), [this] { ShowLineEndings(); });
-    m_encoding = AddField(5, texts.encoding(), [this] { ShowEncodings(); });
+    m_wrapSwitch = AddField(3, texts.wordWrap(), std::move(actions.toggleWrap));
+    m_language = AddField(4, texts.language(), [this] { ShowLanguages(); });
+    m_lineEnding = AddField(5, texts.lineEndings(), [this] { ShowLineEndings(); });
+    m_encoding = AddField(6, texts.encoding(), [this] { ShowEncodings(); });
 }
 
 const Grid& StatusBar::Element() const noexcept
@@ -109,6 +110,7 @@ void StatusBar::Update()
     }
     Show(m_place, place);
     m_previewSwitch.button.Visibility(m_preview.IsAvailable() ? Visibility::Visible : Visibility::Collapsed);
+    Show(m_wrapSwitch, (m_view.wraps ? L"\u2713 " : L"") + std::wstring{texts.wordWrap()});
     Show(m_language, document.language ? document.language->name : texts.plainText());
     const wchar_t* ending = NameOf(document.lineEnding);
     Show(m_lineEnding, document.hasMixedLineEndings ? texts.mixed(ending) : ending);

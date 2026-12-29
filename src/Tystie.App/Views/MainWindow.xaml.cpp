@@ -10,6 +10,7 @@
 #include "Slipway/Controls/CommandSearch.h"
 #include "Slipway/Controls/StartPage.h"
 #include "Slipway/Settings/Welcome.h"
+#include "Slipway/Settings/WhatsNew.h"
 #include "Themes/Icons.h"
 #include "Views/DocumentDialogs.h"
 
@@ -33,6 +34,9 @@ void MainWindow::InitializeComponent()
     AcceptFiles();
     WindowSurface().Loaded(m_services.errors.Handler(
         get_weak(), L"Documents", [](MainWindow& self, auto&&, auto&&) { self.ConnectDocuments(); }));
+    slipway::TellAboutUpdate(WindowSurface(), tystie::Identity.name, tystie::Version,
+                             {m_services.settings, m_services.dialogs, m_services.notices,
+                              m_services.scrolling, m_services.errors});
     slipway::WelcomeAtFirstStart(
         WindowSurface(), tystie::Identity.name, Icon::Tystie,
         {m_services.settings, m_services.themes, m_services.icons, m_services.dialogs, m_services.errors},
@@ -59,6 +63,7 @@ void MainWindow::ConnectWindow()
     m_services.themes.Connect(WindowSurface(), {DesktopLayer(), ImageLayer(), PaneSurface()}, m_glass);
     m_services.background->Connect(ImageLayer(), {.row = 1, .rows = 3});
     m_services.notices.Connect(WindowSurface());
+    m_services.chooser.Connect(WindowSurface());
     TitleBarView().Logo(m_services.icons.Get(Icon::Tystie));
     m_frame->AskBeforeClosing([weakSelf = get_weak()] {
         const auto self = weakSelf.get();
@@ -99,11 +104,9 @@ void MainWindow::ConnectWindow()
 void MainWindow::ConnectDocuments()
 {
     tystie::DocumentsViewModel& documents = m_services.documents;
-    m_tabs = std::make_unique<slipway::TabStrip>(
-        slipway::TabStrip::Actions{.activate = [&documents](size_t tab) { documents.Activate(tab); },
-                                   .close = [&documents](size_t tab) { documents.Close(tab); },
-                                   .openNew = [&documents] { documents.AddNew(); }},
-        m_services.icons, m_services.errors);
+    m_tabs = std::make_unique<tystie::DocumentTabs>(
+        documents, tystie::TabLookServices{m_services.iconStore, m_services.chooser, m_services.dialogs,
+                                           m_services.icons, m_services.errors});
     TitleBarView().Center(m_tabs->Element());
     const auto togglePreview = [weakSelf = get_weak()] {
         if (const auto self = weakSelf.get())
@@ -114,14 +117,23 @@ void MainWindow::ConnectDocuments()
     m_panes = std::make_unique<slipway::SplitPanes>(std::vector<Controls::Grid>{TextAndPreview()},
                                                     m_services.settings, m_services.errors);
     m_statusBar = std::make_unique<tystie::StatusBar>(
-        documents, m_services.preview,
-        [weakSelf = get_weak()] {
-            if (const auto self = weakSelf.get())
-            {
-                self->GoToLine();
-            }
-        },
-        togglePreview, m_services.icons, m_services.errors);
+        documents, m_services.preview, m_services.settings.Current().view,
+        tystie::StatusBar::Actions{.goToLine =
+                                       [weakSelf = get_weak()] {
+                                           if (const auto self = weakSelf.get())
+                                           {
+                                               self->GoToLine();
+                                           }
+                                       },
+                                   .togglePreview = togglePreview,
+                                   .toggleWrap =
+                                       [weakSelf = get_weak()] {
+                                           if (const auto self = weakSelf.get())
+                                           {
+                                               self->FindCommand(L"wordWrap")->Run();
+                                           }
+                                       }},
+        m_services.icons, m_services.errors);
     StatusBarHost().Child(m_statusBar->Element());
     const auto withSelf = [weakSelf = get_weak()](auto action) {
         return [weakSelf, action](auto... values) {
@@ -132,13 +144,13 @@ void MainWindow::ConnectDocuments()
         };
     };
     m_compareSources = std::make_unique<tystie::CompareSources>(
-        documents, m_services.compare, m_services.chooser, DispatcherQueue(),
+        documents, m_services.compare, m_services.chooser,
         withSelf([](MainWindow& self) { self.ShowComparison(); }), m_services.errors);
     documents.Connect(
         WindowSurface().XamlRoot(),
         tystie::CreateDocumentQuestions(
             WindowSurface(), withSelf([](MainWindow& self) { self.m_compareSources->CompareWithSaved(); }),
-            m_services.dialogs, m_services.errors),
+            m_services.chooser, m_services.dialogs, m_services.errors),
         withSelf([](MainWindow& self) { self.Update(); }), withSelf([](MainWindow& self) {
             self.m_statusBar->Update();
             self.m_followBar->Update();
@@ -512,6 +524,8 @@ void MainWindow::AddViewCommands()
     addSwitch(L"lineNumbers", texts.lineNumbers(), &ViewSettings::showsLineNumbers);
     addSwitch(L"folding", texts.folding(), &ViewSettings::folds);
     addSwitch(L"matchBraces", texts.matchBraces(), &ViewSettings::matchesBraces);
+    addSwitch(L"whitespace", texts.showWhitespace(), &ViewSettings::showsWhitespace);
+    addSwitch(L"indentation", texts.indentGuides(), &ViewSettings::showsIndentation);
     addSwitch(L"colorCodes", texts.colorCodes(), &ViewSettings::showsColors);
     addSwitch(L"wordWrap", texts.wordWrap(), &ViewSettings::wraps,
               slipway::Shortcut{VirtualKey::Z, VirtualKeyModifiers::Menu});
@@ -542,20 +556,26 @@ void MainWindow::Zoom(int zoom)
     }
 }
 
+const slipway::Command* MainWindow::FindCommand(const wchar_t* name) const
+{
+    const auto& commands = m_commands->All();
+    const auto found = std::ranges::find_if(commands, [name](const slipway::Command& command) {
+        return *command.id == slipway::CommandName{name};
+    });
+    return found == commands.end() ? nullptr : &*found;
+}
+
 void MainWindow::AddToMenu(slipway::CommandMenu& menu, std::initializer_list<const wchar_t*> names) const
 {
     for (const wchar_t* name : names)
     {
-        const auto found = std::ranges::find_if(m_commands->All(), [name](const slipway::Command& command) {
-            return *command.id == slipway::CommandName{name};
-        });
-        if (found == m_commands->All().end())
+        if (const slipway::Command* const command = FindCommand(name))
         {
-            menu.AddSeparator();
+            menu.Add(*command);
         }
         else
         {
-            menu.Add(*found);
+            menu.AddSeparator();
         }
     }
 }
@@ -595,19 +615,15 @@ void MainWindow::AddViewOptions(slipway::CommandMenu& menu) const
 {
     const auto commands = [this](std::initializer_list<const wchar_t*> names) {
         std::vector<slipway::Command> found;
-        for (const slipway::Command& command : m_commands->All())
+        for (const wchar_t* name : names)
         {
-            if (std::ranges::any_of(names, [&command](const wchar_t* name) {
-                    return *command.id == slipway::CommandName{name};
-                }))
-            {
-                found.push_back(command);
-            }
+            found.push_back(*FindCommand(name));
         }
         return found;
     };
     menu.AddOptions(tystie::CurrentTexts().view(), Icon::View,
-                    {commands({L"lineNumbers", L"folding", L"matchBraces", L"colorCodes", L"wordWrap"}),
+                    {commands({L"lineNumbers", L"folding", L"matchBraces", L"whitespace", L"indentation",
+                               L"colorCodes", L"wordWrap"}),
                      commands({L"foldAll", L"unfoldAll"}), commands({L"zoomIn", L"zoomOut", L"resetZoom"})});
 }
 
@@ -698,19 +714,8 @@ void MainWindow::ShowComparison()
 
 void MainWindow::Update()
 {
-    const auto& documents = m_services.documents.All();
-    std::vector<slipway::TabHeader> tabs;
-    for (const tystie::DocumentRef& document : documents.All())
-    {
-        tabs.push_back({.name = document->name,
-                        .toolTip = document->path.empty() ? document->name : document->path,
-                        .icon = m_services.icons.Get(Icon::Text),
-                        .state = document == documents.Active() ? slipway::TabState::Active
-                                                                : slipway::TabState::Inactive,
-                        .hasUnsavedChanges = document->HasUnsavedChanges()});
-    }
-    m_tabs->Show(tabs);
-    const tystie::Document& active = *documents.Active();
+    m_tabs->Update();
+    const tystie::Document& active = m_services.documents.Active();
     Title(std::format(L"{} - {}", active.name, tystie::Identity.name));
     m_statusBar->Update();
     const Controls::Control editor = active.editor->Element();
@@ -837,15 +842,8 @@ void MainWindow::Paint()
 
 void MainWindow::OpenFiles()
 {
-    tystie::ChooseFiles(
-        AppWindow().Id(),
-        [weakSelf = get_weak()](std::vector<std::wstring> paths) {
-            if (const auto self = weakSelf.get())
-            {
-                self->m_services.documents.Open({.files = std::move(paths)});
-            }
-        },
-        m_services.errors);
+    m_services.chooser.ChooseFiles(
+        {}, [&documents = m_services.documents](const auto& paths) { documents.Open({.files = paths}); });
 }
 
 void MainWindow::GoToLine()

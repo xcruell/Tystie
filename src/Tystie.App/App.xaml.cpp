@@ -52,6 +52,8 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&)
                             [this] { m_services->errors.ReportCurrentException(L"Another start"); });
         m_services->session.Restore();
         m_services->documents.Open(request);
+        slipway::FileTypeRegistration{tystie::Identity, slipway::StartedProgram(tystie::Identity)}.Renew(
+            m_services->OfferedFiles());
         m_services->logger.Write(
             slipway::LogLevel::Info, L"Startup",
             std::format(L"Tystie started on Windows build {}", m_services->platform.WindowsBuild()));

@@ -3,6 +3,7 @@
 
 #include "Language/Texts.h"
 #include "Slipway.Core/Language/Language.h"
+#include "Slipway/Commands/PressedKeys.h"
 #include "Slipway/Controls/StyledElements.h"
 #include "Slipway/Themes/ThemeResource.h"
 
@@ -16,14 +17,6 @@ using ElementStyle = winrt::Microsoft::UI::Xaml::Style;
 
 namespace
 {
-
-bool IsShiftDown()
-{
-    using winrt::Windows::UI::Core::CoreVirtualKeyStates;
-    const auto state =
-        winrt::Microsoft::UI::Input::InputKeyboardSource::GetKeyStateForCurrentThread(VirtualKey::Shift);
-    return (state & CoreVirtualKeyStates::Down) == CoreVirtualKeyStates::Down;
-}
 
 Controls::TextBlock CreateLetters(const wchar_t* text)
 {
@@ -63,7 +56,7 @@ SearchControls::TextBox SearchControls::CreateField(const wchar_t* name,
         if (args.Key() == VirtualKey::Enter)
         {
             args.Handled(true);
-            errors.Guard(context, [&] { enter(IsShiftDown()); });
+            errors.Guard(context, [&] { enter(slipway::IsKeyDown(VirtualKey::Shift)); });
         }
     });
     return field;

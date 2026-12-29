@@ -9,6 +9,13 @@ namespace
 
 using winrt::Windows::UI::ViewManagement::UIElementType;
 
+slipway::ColorValue Faded(slipway::ColorValue color)
+{
+    constexpr double Share = 0.45;
+    color.alpha = static_cast<uint8_t>(color.alpha * Share);
+    return color;
+}
+
 SyntaxPalette ReadContrastColors()
 {
     const winrt::Windows::UI::ViewManagement::UISettings settings;
@@ -21,6 +28,7 @@ SyntaxPalette ReadContrastColors()
     return {.background = background,
             .text = text,
             .lineNumbers = text,
+            .marks = text,
             .currentLine = background,
             .selection = read(UIElementType::Highlight),
             .caret = text,
@@ -42,6 +50,7 @@ SyntaxPalette ReadSyntaxPalette(const slipway::ThemeService& themes, bool isDark
     SyntaxPalette palette{.background = background,
                           .text = slipway::Blend(colors.textPrimary, background),
                           .lineNumbers = slipway::Blend(colors.textSecondary, background),
+                          .marks = slipway::Blend(Faded(colors.textSecondary), background),
                           .currentLine = slipway::Blend(colors.surfaceHover, background),
                           .selection = slipway::Blend(colors.selection, background),
                           .caret = slipway::Blend(colors.accent, background),

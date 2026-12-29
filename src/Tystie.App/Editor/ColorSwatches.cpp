@@ -24,7 +24,8 @@ constexpr size_t MostSwatches = 300;
 ColorSwatches::ColorSwatches(slipway::ErrorReporter& errors)
     : m_errors{errors}, m_flyout{errors, [this](uint32_t color) { m_chosen = color; }}
 {
-    m_flyout.Element().Closed([this](auto&&, auto&&) { m_errors.Guard(ErrorContext, [&] { Finish(); }); });
+    m_flyoutClosed = m_flyout.Element().Closed(
+        winrt::auto_revoke, [this](auto&&, auto&&) { m_errors.Guard(ErrorContext, [&] { Finish(); }); });
 }
 
 FrameworkElement ColorSwatches::Element() const

@@ -99,6 +99,7 @@ void DocumentsViewModel::Restore(RestoredSession session)
 
 void DocumentsViewModel::Add(RestoredSession session)
 {
+    m_groups = std::move(session.groups);
     for (RestoredTab& restored : session.tabs)
     {
         SessionTab& tab = restored.tab;
@@ -107,6 +108,8 @@ void DocumentsViewModel::Add(RestoredSession session)
         document->lineEnding = tab.lineEnding;
         document->editor->NewLines(tab.lineEnding);
         document->chosenLanguage = tab.language;
+        document->look = tab.look;
+        document->group = tab.group;
         if (!restored.text)
         {
             document->waitingPlace = tab.place;
@@ -139,6 +142,7 @@ void DocumentsViewModel::Add(RestoredSession session)
 
 void DocumentsViewModel::ReportChange()
 {
+    RemoveEmptyGroups();
     const DocumentRef document = m_documents.Active();
     if (const auto place = std::exchange(document->waitingPlace, std::nullopt))
     {
@@ -314,9 +318,104 @@ void DocumentsViewModel::ActivatePrevious()
     ReportChange();
 }
 
+const std::vector<slipway::TabGroup>& DocumentsViewModel::Groups() const noexcept
+{
+    return m_groups;
+}
+
+void DocumentsViewModel::ChangeLook(size_t tab, const slipway::TabLook& look)
+{
+    m_documents.All()[tab]->look = look;
+    ReportChange();
+}
+
+int DocumentsViewModel::AddGroup(size_t tab, std::wstring name)
+{
+    const auto highest = std::ranges::max_element(m_groups, {}, &slipway::TabGroup::number);
+    const int number = highest == m_groups.end() ? slipway::TabGroup::None + 1 : highest->number + 1;
+    m_groups.push_back({.number = number, .name = std::move(name)});
+    MoveToGroup(tab, number);
+    return number;
+}
+
+void DocumentsViewModel::MoveToGroup(size_t tab, int group)
+{
+    ChangeGroupOf(tab, group);
+    ReportChange();
+}
+
+void DocumentsViewModel::ChangeGroupOf(size_t tab, int group)
+{
+    std::vector<int> groups;
+    for (const DocumentRef& document : m_documents.All())
+    {
+        groups.push_back(document->group);
+    }
+    m_documents.All()[tab]->group = group;
+    m_documents.Move(tab, slipway::PlaceInGroup(groups, tab, group));
+}
+
+void DocumentsViewModel::ChangeGroup(const slipway::TabGroup& group)
+{
+    const auto known = std::ranges::find(m_groups, group.number, &slipway::TabGroup::number);
+    // It may have disappeared while the user was choosing.
+    if (known != m_groups.end())
+    {
+        *known = group;
+        ReportChange();
+    }
+}
+
+void DocumentsViewModel::DissolveGroup(int group)
+{
+    for (const DocumentRef& document : m_documents.All())
+    {
+        document->group = document->group == group ? slipway::TabGroup::None : document->group;
+    }
+    ReportChange();
+}
+
+void DocumentsViewModel::RemoveEmptyGroups()
+{
+    std::erase_if(m_groups, [this](const slipway::TabGroup& group) {
+        return std::ranges::none_of(m_documents.All(), [&group](const DocumentRef& document) {
+            return document->group == group.number;
+        });
+    });
+}
+
+void DocumentsViewModel::CloseGroup(int group)
+{
+    std::vector<DocumentRef> members;
+    std::ranges::copy_if(m_documents.All(), std::back_inserter(members),
+                         [group](const DocumentRef& document) { return document->group == group; });
+    Close(members);
+}
+
+void DocumentsViewModel::CloseOthers(size_t tab)
+{
+    std::vector<DocumentRef> others = m_documents.All();
+    others.erase(others.begin() + static_cast<std::ptrdiff_t>(tab));
+    Close(others);
+}
+
+void DocumentsViewModel::Close(const std::vector<DocumentRef>& documents)
+{
+    // Those with changes ask one after the other.
+    for (const DocumentRef& document : documents)
+    {
+        Close(document);
+    }
+}
+
 void DocumentsViewModel::Close(size_t tab)
 {
-    const DocumentRef document = m_documents.All()[tab];
+    // A copy, because the list changes meanwhile.
+    Close(DocumentRef{m_documents.All()[tab]});
+}
+
+void DocumentsViewModel::Close(const DocumentRef& document)
+{
     if (!document->HasUnsavedChanges())
     {
         Remove(document);

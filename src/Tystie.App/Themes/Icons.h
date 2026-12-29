@@ -16,7 +16,6 @@ inline constexpr slipway::IconName Text{L"fluent-color/document-text"};
 inline constexpr slipway::IconName NewFile{L"fluent-color/document-add"};
 inline constexpr slipway::IconName SaveAs{L"fluent-color/drafts"};
 inline constexpr slipway::IconName Encoding{L"fluent-color/text-edit-style"};
-inline constexpr slipway::IconName LineEndings{L"fluent-color/list-bar"};
 inline constexpr slipway::IconName Search{L"custom/search"};
 inline constexpr slipway::IconName Redo{L"custom/redo"};
 inline constexpr slipway::IconName SelectAll{L"fluent-color/scan-type"};

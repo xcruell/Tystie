@@ -2,7 +2,9 @@
 #include "Views/SettingsPage.h"
 
 #include "Language/Texts.h"
+#include "Languages/OfferedFiles.h"
 #include "Slipway.Core/Language/Language.h"
+#include "Slipway.Core/Platform/WindowsShell.h"
 #include "Slipway/Controls/SettingsCard.h"
 #include "Slipway/Controls/SwitchButton.h"
 #include "Slipway/Settings/CommonCards.h"
@@ -12,16 +14,6 @@
 
 namespace tystie
 {
-
-namespace
-{
-
-void OpenWithWindows(const std::wstring& address)
-{
-    ShellExecuteW(nullptr, L"open", address.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-}
-
-} // namespace
 
 SettingsPage::SettingsPage(Services& services, const slipway::WindowCommands& commands, Actions actions)
     : m_services{services}, m_commands{commands}, m_actions{std::move(actions)},
@@ -51,7 +43,7 @@ void SettingsPage::OpenLanguage()
 void SettingsPage::AddTopics()
 {
     const slipway::Texts& texts = slipway::CurrentTexts();
-    const auto first = m_page->AddTopic(texts.appearance(), Icon::Look, [this] { ShowAppearance(); });
+    m_page->AddTopic(texts.appearance(), Icon::Look, [this] { ShowAppearance(); });
     m_page->AddTopic(CurrentTexts().editorSettings(), Icon::View, [this] { ShowEditor(); });
     m_page->AddTopic(texts.mouseAndKeyboard(), Icon::Mouse, [this] {
         slipway::AddScrollingCard(*m_page, m_services.sections, m_services.scrolling, m_services.errors);
@@ -64,14 +56,14 @@ void SettingsPage::AddTopics()
                                  m_services.errors, m_actions.changeLanguage);
     });
     m_page->AddTopic(texts.about(Identity.name).c_str(), Icon::Update, [this] { ShowAbout(); });
-    m_page->Open(first);
+    m_page->OpenLast(m_services.settingsPlace);
 }
 
 void SettingsPage::ShowAppearance()
 {
     m_page->Page().Children().Append(winrt::make<winrt::Slipway::implementation::AppearanceView>(
         m_services.themes, m_services.background, m_services.chooser,
-        [] { OpenWithWindows(L"ms-settings:colors"); }, m_services.sections, m_services.icons,
+        [] { slipway::OpenWithWindows(L"ms-settings:colors"); }, m_services.sections, m_services.icons,
         m_services.errors));
 }
 
@@ -89,6 +81,8 @@ void SettingsPage::ShowEditor()
     addSwitch(texts.lineNumbers(), &ViewSettings::showsLineNumbers);
     addSwitch(texts.folding(), &ViewSettings::folds);
     addSwitch(texts.matchBraces(), &ViewSettings::matchesBraces);
+    addSwitch(texts.showWhitespace(), &ViewSettings::showsWhitespace);
+    addSwitch(texts.indentGuides(), &ViewSettings::showsIndentation);
     addSwitch(texts.colorCodes(), &ViewSettings::showsColors);
     addSwitch(texts.wordWrap(), &ViewSettings::wraps);
     const auto recovery =
@@ -105,11 +99,14 @@ void SettingsPage::ShowAbout()
          .author = L"xcruell",
          .logo = Icon::Tystie,
          .credits = CurrentTexts().credits(),
-         .openLicenses = [] { OpenWithWindows((slipway::ProgramDirectory() / L"licenses").wstring()); }},
+         .openLicenses =
+             [] { slipway::OpenWithWindows((slipway::ProgramDirectory() / L"licenses").wstring()); }},
         m_services.icons, m_services.errors);
+    slipway::AddFileTypesCard(*m_page, m_services.sections, Identity, m_services.OfferedFiles(),
+                              m_services.errors);
     slipway::AddOtherProgramsCard(*m_page, m_services.sections, Identity, m_services.errors);
-    slipway::AddUpdateCard(*m_page, m_services.sections, m_services.updates, m_services.errors,
-                           m_actions.closeWindow);
+    slipway::AddUpdateCard(*m_page, m_services.sections, m_services.updates, m_services.dialogs,
+                           m_services.scrolling, m_services.errors, m_actions.closeWindow);
 }
 
 } // namespace tystie

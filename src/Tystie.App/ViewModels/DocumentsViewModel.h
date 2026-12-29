@@ -72,6 +72,20 @@ public:
     // Asks before changes get lost.
     void Close(size_t tab);
     void CloseActive();
+    void CloseOthers(size_t tab);
+
+    // What the user does with the tabs. Those of a group always lie side by side, and a group disappears
+    // together with its last tab.
+    [[nodiscard]] const std::vector<slipway::TabGroup>& Groups() const noexcept;
+    void ChangeLook(size_t tab, const slipway::TabLook& look);
+    // Returns its number. It starts with this tab.
+    int AddGroup(size_t tab, std::wstring name);
+    // TabGroup::None to leave the current one.
+    void MoveToGroup(size_t tab, int group);
+    // Identified by its number.
+    void ChangeGroup(const slipway::TabGroup& group);
+    void DissolveGroup(int group);
+    void CloseGroup(int group);
     // Whether the window may close. Otherwise the user is asked, and closeWindow runs once that is settled.
     [[nodiscard]] bool MayClose(std::function<void()> closeWindow);
 
@@ -99,7 +113,11 @@ private:
     void Add(RestoredSession session);
     // Tells the window, and reads the active document if that has not happened yet.
     void ReportChange();
+    void Close(const DocumentRef& document);
+    void Close(const std::vector<DocumentRef>& documents);
     void Remove(const DocumentRef& document);
+    void ChangeGroupOf(size_t tab, int group);
+    void RemoveEmptyGroups();
     void Show(const DocumentRef& document, LoadedDocument loaded);
     winrt::fire_and_forget Load(DocumentRef document, std::optional<unsigned> codePage, Finished loaded);
     // Runs loaded as soon as the text is there.
@@ -136,6 +154,7 @@ private:
     std::function<void(int)> m_zoomed;
     std::function<void(winrt::Windows::Foundation::Point)> m_menuRequested;
     slipway::TabList<DocumentRef> m_documents;
+    std::vector<slipway::TabGroup> m_groups;
     // Last members: their threads use the others.
     FileWatcher m_watcher;
     LogFollower m_follower;

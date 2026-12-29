@@ -117,11 +117,19 @@ SessionViewModel::Snapshot SessionViewModel::TakeSnapshot() const
                                          .stamp = isUnsaved ? document->stamp : std::nullopt,
                                          .place = document->waitingPlace.value_or(document->editor->Place()),
                                          .language = document->chosenLanguage,
-                                         .backup = hasBackup ? document->backup : std::wstring{}});
+                                         .backup = hasBackup ? document->backup : std::wstring{},
+                                         .look = document->look,
+                                         .group = document->group});
         snapshot.documents.push_back(document);
         snapshot.versions.push_back(version);
         snapshot.needsBackup.push_back(isUnsaved && !hasBackup);
     }
+    // An untouched text is not kept, and its group could be left without a tab.
+    std::ranges::copy_if(m_documents.Groups(), std::back_inserter(snapshot.session.groups),
+                         [&snapshot](const slipway::TabGroup& group) {
+                             return std::ranges::find(snapshot.session.tabs, group.number,
+                                                      &SessionTab::group) != snapshot.session.tabs.end();
+                         });
     return snapshot;
 }
 

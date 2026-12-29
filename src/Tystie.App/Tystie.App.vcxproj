@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup Label="Globals">
+    <SlipwayLookSymbols>true</SlipwayLookSymbols>
     <ProjectGuid>{4C1F7A52-93B6-4E0D-8A27-7E5D3B9C0A02}</ProjectGuid>
     <RootNamespace>Tystie</RootNamespace>
     <TargetName>Tystie</TargetName>
@@ -91,6 +92,7 @@
   <ItemGroup>
     <!-- Only the icons that Themes\Icons.h names, apart from those that Slipway copies itself. -->
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\app\tystie.svg"><DestinationFolders>$(OutDir)icons\app</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\file-types\*.ico"><DestinationFolders>$(OutDir)icons\file-types</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\redo.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\apps-list-detail.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\arrow-sync.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
@@ -103,11 +105,9 @@
     <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\arrow-left.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\arrow-right.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\search.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
-    <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\document-text.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\document-add.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\drafts.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\text-edit-style.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
-    <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\list-bar.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\scan-type.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\number-symbol-square.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
   </ItemGroup>

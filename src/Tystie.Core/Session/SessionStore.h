@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "Documents/TextFormat.h"
+#include "Slipway.Core/Domain/TabGroups.h"
 #include "Slipway.Core/Platform/FileStamp.h"
 
 namespace tystie
@@ -36,6 +37,8 @@ struct SessionTab
     std::wstring language;
     // The file with the text in the folder of the session. Empty if everything is in the file of the user.
     std::wstring backup;
+    slipway::TabLook look;
+    int group{slipway::TabGroup::None};
 
     [[nodiscard]] bool operator==(const SessionTab&) const = default;
 };
@@ -44,6 +47,7 @@ struct Session
 {
     std::vector<SessionTab> tabs;
     size_t active{};
+    std::vector<slipway::TabGroup> groups;
 
     [[nodiscard]] bool operator==(const Session&) const = default;
 };
@@ -59,6 +63,7 @@ struct RestoredSession
 {
     std::vector<RestoredTab> tabs;
     size_t active{};
+    std::vector<slipway::TabGroup> groups;
     // Backups that cannot be used any more, at the place where they were kept.
     std::vector<std::wstring> damaged;
 };

@@ -1,10 +1,12 @@
 #pragma once
 
 #include "Composition/UserSettings.h"
+#include "Languages/OfferedFiles.h"
+#include "Slipway.Core/Platform/IconStore.h"
 #include "Slipway.Core/Platform/Logger.h"
 #include "Slipway.Core/Platform/PlatformCapabilities.h"
 #include "Slipway.Core/Platform/ShellThread.h"
-#include "Slipway.Core/Shell/FileChooser.h"
+#include "Slipway/Files/FileChooser.h"
 #include "Slipway.Core/Themes/DesktopWallpaper.h"
 #include "Slipway.Core/Updates/UpdateService.h"
 #include "Slipway/Commands/CustomShortcuts.h"
@@ -14,6 +16,7 @@
 #include "Slipway/Controls/CollapsibleSections.h"
 #include "Slipway/Controls/Dialog.h"
 #include "Slipway/Controls/Notices.h"
+#include "Slipway/Controls/PagePlace.h"
 #include "Slipway/Controls/WheelScrolling.h"
 #include "Slipway/Themes/BackgroundImage.h"
 #include "Slipway/Themes/IconProvider.h"
@@ -37,8 +40,6 @@ struct Services
     slipway::ErrorReporter errors{logger, Identity};
     slipway::ShellThread shellThread{[this] { errors.ReportCurrentException(L"Windows shell"); }};
     slipway::DesktopWallpaper wallpaper{shellThread};
-    slipway::ShellThread menuThread{[this] { errors.ReportCurrentException(L"Choice of a file"); }};
-    slipway::FileChooser chooser{menuThread};
     slipway::ShellThread operationThread{[this] { errors.ReportCurrentException(L"File operation"); }};
     slipway::FileOperationService files{operationThread, slipway::WindowsDialogs::Show};
     slipway::ShellThread internetThread{[this] { errors.ReportCurrentException(L"Internet"); }};
@@ -50,10 +51,14 @@ struct Services
     winrt::com_ptr<slipway::BackgroundImage> background{
         winrt::make_self<slipway::BackgroundImage>(settings, errors)};
     slipway::IconProvider icons;
+    // Images that the user has chosen for tabs.
+    slipway::IconStore iconStore{slipway::LocalDataDirectory(Identity) / L"icons"};
     slipway::DialogQueue dialogs{errors};
+    slipway::FileChooser chooser{settings, files, icons, dialogs, errors};
     slipway::Notices notices{errors};
     slipway::WheelScrolling scrolling{settings, errors};
     slipway::CollapsibleSections sections{settings, errors};
+    slipway::PagePlace settingsPlace;
     slipway::UpdateService updateService{Identity, internetThread, files, slipway::UpdateDirectory(Identity)};
     slipway::UpdateViewModel updates{Identity, slipway::VersionNumber::Parse(Version).value(), updateService,
                                      errors};
@@ -65,6 +70,11 @@ struct Services
     CompareViewModel compare{notices, errors};
     PreviewViewModel preview{documents, settings, errors};
     SessionViewModel session{slipway::LocalDataDirectory(Identity) / L"session", documents, notices, errors};
+
+    [[nodiscard]] std::vector<slipway::FileType> OfferedFiles() const
+    {
+        return tystie::OfferedFiles(catalog, slipway::ProgramDirectory() / L"icons");
+    }
 };
 
 } // namespace tystie

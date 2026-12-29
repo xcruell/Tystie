@@ -5,6 +5,7 @@
 #include <CppUnitTest.h>
 
 #include "Languages/LanguageDetector.h"
+#include "Languages/OfferedFiles.h"
 #include "Languages/SyntaxColors.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -44,6 +45,33 @@ void AssertReadable(const slipway::ColorPalette& palette, const SyntaxColors& co
 TEST_CLASS(LanguageTests)
 {
 public:
+    TEST_METHOD(EveryOfferedKindHasAnIconAndItsOwnExtensions)
+    {
+        const auto types = OfferedFiles(LanguageCatalog{Assets}, Assets / L"icons");
+        std::set<std::wstring> known;
+        for (const slipway::FileType& type : types)
+        {
+            Assert::IsTrue(std::filesystem::exists(type.icon), type.id.c_str());
+            Assert::IsFalse(type.extensions.empty(), type.id.c_str());
+            for (const std::wstring& extension : type.extensions)
+            {
+                Assert::IsTrue(known.insert(extension).second, extension.c_str());
+            }
+        }
+        const auto kind = [&types](const wchar_t* extension) {
+            return std::ranges::find_if(types,
+                                        [extension](const slipway::FileType& type) {
+                                            return std::ranges::find(type.extensions, extension) !=
+                                                   type.extensions.end();
+                                        })
+                ->id;
+        };
+        Assert::AreEqual(std::wstring{L"text"}, kind(L"txt"));
+        Assert::AreEqual(std::wstring{L"config"}, kind(L"yaml"));
+        Assert::AreEqual(std::wstring{L"code"}, kind(L"java"));
+        Assert::IsFalse(known.contains(L"url"));
+    }
+
     TEST_METHOD(EveryLanguageIsComplete)
     {
         const LanguageCatalog catalog{Assets};

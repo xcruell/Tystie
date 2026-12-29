@@ -19,7 +19,12 @@ struct ViewSettings
     bool showsLineNumbers{true};
     bool folds{true};
     bool matchesBraces{true};
-    bool wraps{};
+    // As dots and arrows.
+    bool showsWhitespace{};
+    // Lines that connect what is indented equally.
+    bool showsIndentation{};
+    // Long lines go on below, without a number of their own.
+    bool wraps{true};
     bool showsColors{true};
     // Beside a Markdown text.
     bool showsPreview{};

@@ -1,1 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 128 128"><defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#BDEBFF"/><stop offset="1" stop-color="#3F8FEA"/></linearGradient><linearGradient id="feather" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3B4A6B"/><stop offset="1" stop-color="#0F1628"/></linearGradient><linearGradient id="snow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9DCF5"/></linearGradient><linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FF8A6B"/><stop offset="1" stop-color="#E0313F"/></linearGradient><linearGradient id="rock" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7F93B8"/><stop offset="1" stop-color="#3C4C70"/></linearGradient><clipPath id="tile"><rect width="128" height="128" rx="30"/></clipPath></defs><g clip-path="url(#tile)"><rect width="128" height="128" fill="url(#sky)"/><path d="M0 104 L30 100 L98 106 L128 98 V128 H0Z" fill="url(#rock)"/><path d="M104 38 L88 31 Q82 18 68 21 Q54 25 55 40 Q55 47 47 54 Q30 70 32 100 H64 Q90 98 90 66 Q90 52 88 43Z" fill="url(#feather)"/><path d="M50 96 V108 H66 M70 95 V108 H86" fill="none" stroke="url(#red)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 58 H80 Q82 82 66 88 H40 Q38 70 42 58Z" fill="url(#snow)"/><path d="M49 66 H72 M48 74 H70 M47 82 H60" stroke="#5F7396" stroke-width="4.5" stroke-linecap="round"/><circle cx="74" cy="32" r="3.4" fill="#fff"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#263A68" />
+      <stop offset="1" stop-color="#0E162C" />
+    </linearGradient>
+    <linearGradient id="snow" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#FFFFFF" />
+      <stop offset="1" stop-color="#C9DCF5" />
+    </linearGradient>
+    <linearGradient id="plume" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#5A6E9C" />
+      <stop offset="1" stop-color="#1B2745" />
+    </linearGradient>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="18" y1="44.9" x2="122" y2="86">
+      <stop stop-color="#5A6E9C" />
+      <stop offset="1" stop-color="#1B2745" />
+    </linearGradient>
+    <linearGradient id="back-leg" gradientUnits="userSpaceOnUse" x1="27.97" y1="84.58" x2="39.73" y2="88.84">
+      <stop stop-color="#FF8A6B" />
+      <stop offset="1" stop-color="#E0313F" />
+    </linearGradient>
+    <linearGradient id="front-leg" gradientUnits="userSpaceOnUse" x1="35.33" y1="85.74" x2="46.71" y2="90.01">
+      <stop stop-color="#FF8A6B" />
+      <stop offset="1" stop-color="#E0313F" />
+    </linearGradient>
+    <linearGradient id="teal" gradientUnits="userSpaceOnUse" x1="0" y1="94.5" x2="128" y2="128">
+      <stop stop-color="#5CE6CF" />
+      <stop offset="1" stop-color="#179C9C" />
+    </linearGradient>
+    <linearGradient id="deep" gradientUnits="userSpaceOnUse" x1="0" y1="109" x2="128" y2="128">
+      <stop stop-color="#1C8C98" />
+      <stop offset="1" stop-color="#0C5468" />
+    </linearGradient>
+    <clipPath id="tile">
+      <rect width="128" height="128" rx="30" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="128" height="128" fill="url(#night)" />
+    <rect x="13.75" y="11.25" width="100.5" height="112" rx="17" ry="15" fill="url(#snow)" />
+    <path d="M57.25 22.75 H102.5 M69.25 36.75 H102.5" stroke="#8FA6CC" stroke-width="6" stroke-linecap="round" />
+    <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M36.9 80.2 L29.7 84 L34.4 92.6" stroke="url(#back-leg)" />
+      <path d="M44.4 82.6 L39.8 89.8 L48 95.1" stroke="url(#front-leg)" />
+    </g>
+    <g transform="translate(7.15 15.3) scale(.811)">
+      <path d="M122 60 L108 54 Q102 43 88 45 Q76 47 66 56 Q44 64 18 62 Q30 84 62 86 Q96 86 106 68Z" fill="url(#body)" />
+      <path d="M80 66 Q70 24 26 10 Q24 42 48 68 Q62 76 80 66Z" fill="url(#plume)" />
+      <path d="M69 60 Q60 34 35 23 Q37 44 53 62 Q61 66 69 60Z" fill="url(#snow)" />
+      <path d="M43 38 H51.9 M47 46.5 H57.9 M53 55 H61" stroke="#5F7396" stroke-width="4.3" stroke-linecap="round" />
+      <circle cx="97" cy="55" r="3.4" fill="#fff" />
+    </g>
+    <path d="M0 98 Q16 91 32 98 T64 98 T96 98 T128 98 V128 H0Z" fill="url(#teal)" />
+    <path d="M0 112 Q16 106 32 112 T64 112 T96 112 T128 112 V128 H0Z" fill="url(#deep)" />
+  </g>
+</svg>

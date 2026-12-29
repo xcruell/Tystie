@@ -28,6 +28,18 @@ struct Texts
     Phrase<> goToLine;
     Phrase<> nextTab;
     Phrase<> previousTab;
+    Phrase<> newGroup;
+    Phrase<> moveToGroup;
+    Phrase<> leaveGroup;
+    Phrase<> tabLook;
+    Phrase<> closeOthers;
+    Phrase<> editGroup;
+    Phrase<> collapseGroup;
+    Phrase<> expandGroup;
+    Phrase<> dissolveGroup;
+    Phrase<> closeGroup;
+    Phrase<> group;
+    Phrase<> groupName;
 
     // Editor and status bar
     Phrase<1> untitled;
@@ -103,6 +115,8 @@ struct Texts
     Phrase<> lineNumbers;
     Phrase<> folding;
     Phrase<> matchBraces;
+    Phrase<> showWhitespace;
+    Phrase<> indentGuides;
     Phrase<> wordWrap;
     Phrase<> colorCodes;
     Phrase<1> changeColor;

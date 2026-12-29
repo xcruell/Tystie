@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Slipway.Core/Shell/FileChooser.h"
+#include "Slipway/Files/FileChooser.h"
 #include "Slipway/Controls/Dialog.h"
 #include "Slipway/Controls/WheelScrolling.h"
 #include "ViewModels/FolderSearchViewModel.h"

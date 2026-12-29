@@ -35,6 +35,8 @@ private:
     std::vector<Swatch> m_swatches;
     const EditorView* m_editor{};
     slipway::ColorFlyout m_flyout;
+    // The window may close while the flyout is open.
+    winrt::Microsoft::UI::Xaml::Controls::Primitives::FlyoutBase::Closed_revoker m_flyoutClosed;
     // While the user chooses.
     std::optional<TextRange> m_changing;
     uint64_t m_version{};

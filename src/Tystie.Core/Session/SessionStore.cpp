@@ -59,6 +59,57 @@ size_t ReadPosition(ABI::Windows::Data::Json::IJsonObject* object, const wchar_t
     return number >= 0 && number <= static_cast<double>(LargestFile) * 4 ? static_cast<size_t>(number) : 0;
 }
 
+slipway::TabLook ReadLook(ABI::Windows::Data::Json::IJsonObject* object)
+{
+    return {.color = slipway::ReadColor(object, L"color"),
+            .symbol = slipway::ReadText(object, L"symbol"),
+            .image = slipway::ReadText(object, L"image")};
+}
+
+void WriteLook(ABI::Windows::Data::Json::IJsonObject* object, const slipway::TabLook& look)
+{
+    if (look.color)
+    {
+        slipway::WriteColor(object, L"color", *look.color);
+    }
+    slipway::WriteText(object, L"symbol", look.symbol);
+    slipway::WriteText(object, L"image", look.image);
+}
+
+// None if the number makes no sense.
+int ReadGroupNumber(ABI::Windows::Data::Json::IJsonObject* object, const wchar_t* name)
+{
+    constexpr double Highest = 1'000'000;
+    const double number = slipway::ReadNumber(object, name).value_or(slipway::TabGroup::None);
+    return number > 0 && number <= Highest ? static_cast<int>(number) : slipway::TabGroup::None;
+}
+
+void WriteGroup(ABI::Windows::Data::Json::IJsonObject* object, const slipway::TabGroup& group)
+{
+    slipway::WriteNumber(object, L"number", group.number);
+    slipway::WriteText(object, L"name", group.name);
+    slipway::WriteFlag(object, L"collapsed", group.isCollapsed);
+    WriteLook(object, group.look);
+}
+
+std::vector<slipway::TabGroup> ReadGroups(ABI::Windows::Data::Json::IJsonObject* list)
+{
+    std::vector<slipway::TabGroup> groups;
+    for (const slipway::JsonObject& entry : slipway::ReadObjects(list, L"groups"))
+    {
+        slipway::TabGroup group{.number = ReadGroupNumber(entry.get(), L"number"),
+                                .name = slipway::ReadText(entry.get(), L"name"),
+                                .look = ReadLook(entry.get()),
+                                .isCollapsed = slipway::ReadFlag(entry.get(), L"collapsed").value_or(false)};
+        if (group.number != slipway::TabGroup::None &&
+            std::ranges::find(groups, group.number, &slipway::TabGroup::number) == groups.end())
+        {
+            groups.push_back(std::move(group));
+        }
+    }
+    return groups;
+}
+
 SessionTab ReadTab(ABI::Windows::Data::Json::IJsonObject* object)
 {
     SessionTab tab;
@@ -79,6 +130,8 @@ SessionTab ReadTab(ABI::Windows::Data::Json::IJsonObject* object)
                  .firstLine = ReadPosition(object, L"firstLine")};
     tab.language = slipway::ReadText(object, L"language");
     tab.backup = slipway::ReadText(object, L"backup");
+    tab.look = ReadLook(object);
+    tab.group = ReadGroupNumber(object, L"group");
     return tab;
 }
 
@@ -99,6 +152,8 @@ void WriteTab(ABI::Windows::Data::Json::IJsonObject* object, const SessionTab& t
     slipway::WriteNumber(object, L"firstLine", static_cast<double>(tab.place.firstLine));
     slipway::WriteText(object, L"language", tab.language);
     slipway::WriteText(object, L"backup", tab.backup);
+    WriteLook(object, tab.look);
+    slipway::WriteNumber(object, L"group", tab.group);
 }
 
 } // namespace
@@ -211,6 +266,7 @@ slipway::Result<RestoredSession> SessionStore::Load() const
     }
     RestoredSession session;
     session.active = ReadPosition(object.get(), L"active");
+    session.groups = ReadGroups(object.get());
     for (const slipway::JsonObject& entry : slipway::ReadObjects(object.get(), L"tabs"))
     {
         RestoredTab restored{ReadTab(entry.get()), std::nullopt};
@@ -220,6 +276,11 @@ slipway::Result<RestoredSession> SessionStore::Load() const
             {
                 return *error;
             }
+        }
+        if (std::ranges::find(session.groups, restored.tab.group, &slipway::TabGroup::number) ==
+            session.groups.end())
+        {
+            restored.tab.group = slipway::TabGroup::None;
         }
         // Without its backup, a text that has never been saved is gone.
         if (restored.text || !restored.tab.path.empty())
@@ -258,6 +319,7 @@ std::optional<FileError> SessionStore::SaveTabs(const Session& session) const
     const slipway::JsonObject object = slipway::CreateJsonObject();
     slipway::WriteNumber(object.get(), L"active", static_cast<double>(session.active));
     slipway::WriteObjects(object.get(), L"tabs", session.tabs, WriteTab);
+    slipway::WriteObjects(object.get(), L"groups", session.groups, WriteGroup);
     const std::wstring path = (m_folder / ListName).wstring();
     const slipway::Result<slipway::FileStamp> existing = slipway::StampOf(path);
     const auto written =

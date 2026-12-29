@@ -30,11 +30,13 @@ A tystie is a small black seabird with white patches on its wings and bright red
 Get the newest version from the [releases](https://github.com/xcruell/Tystie/releases/latest). There are two downloads with the same program inside:
 
 - **`Tystie-<version>-x64.zip`** is the one I recommend. Unpack all of it and start `Tystie.exe`.
-- **`Tystie-<version>-x64.exe`** is a single file. It unpacks itself at the first start, which a few virus scanners wrongly find suspicious.
+- **`Tystie-<version>-x64.exe`** is a single file. At the first start it unpacks itself to `%LOCALAPPDATA%\Programs\Tystie`, which a few virus scanners wrongly find suspicious. A newer one replaces the version there.
 
-There is nothing to install, and no administrator rights are needed. Tystie runs on 64-bit Windows 10 22H2 and Windows 11.
+No administrator rights are needed. Tystie runs on 64-bit Windows 10 22H2 and Windows 11.
 
 Tystie is not signed, so Windows may show a blue warning at the first start. **More info**, then **Run anyway** gets you past it.
+
+To get rid of Tystie, turn off **Open with** in its settings if you use it, then delete its folder. Your settings are in `%APPDATA%\Tystie`, everything else it has stored in `%LOCALAPPDATA%\Tystie`.
 
 ## What it can do
 
@@ -49,6 +51,8 @@ Tystie is not signed, so Windows may show a blue warning at the first start. **M
 
 - Colors for more than 30 languages, matching the color style you picked
 - Markdown with a preview that scrolls along. It never loads pictures from the internet
+- Long lines go on below instead of running out of the window. They stay one line, also when you copy them. One click in the status bar turns that off
+- Spaces, tabs and lines for the indentation can be made visible
 - Swatches beside colors such as `#3A9BF5`. Click one to pick another color
 - Files of 100 MB open in about a second
 
@@ -58,7 +62,12 @@ Tystie is not signed, so Windows may show a blue warning at the first start. **M
 - The same in a whole folder. You see every match and choose which ones to replace
 - Regular expressions, with `$1` or `${name}` in the new text
 - Two files side by side, with the differences marked down to the exact place
-- Logs that keep growing while you watch, with errors and warnings in color
+- **Live log**: watch a log while it grows, with errors and warnings in color
+
+### Keep things together
+
+- Tabs can be put into groups with a name, a color and an icon of their own. Click the name to fold a group, and it is still there after a restart
+- Windows can offer Tystie under **Open with** and as the default program for text files, with an icon for each kind. You turn that on in the settings
 
 `Tystie.exe [--line <number>] <file> ...` opens files from the command line, in the window that is already open.
 

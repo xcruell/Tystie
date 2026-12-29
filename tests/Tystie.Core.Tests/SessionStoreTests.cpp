@@ -51,7 +51,7 @@ public:
         SessionTab unchanged;
         unchanged.path = L"C:\\b.txt";
         unchanged.name = L"b.txt";
-        Assert::IsFalse(store.SaveTabs({{changed, unchanged}, 1}).has_value());
+        Assert::IsFalse(store.SaveTabs({{changed, unchanged}, 1, {}}).has_value());
 
         const RestoredSession restored = store.Load().Value();
         Assert::AreEqual(size_t{2}, restored.tabs.size());
@@ -61,6 +61,28 @@ public:
         Assert::IsTrue(restored.tabs[1].tab == unchanged);
         Assert::IsFalse(restored.tabs[1].text.has_value());
         Assert::IsTrue(restored.damaged.empty());
+    }
+
+    TEST_METHOD(BringsBackGroups)
+    {
+        const TestFolder folder;
+        const SessionStore store{folder.Path() / L"session"};
+        SessionTab grouped;
+        grouped.path = L"C:\\a.txt";
+        grouped.look = {.color = 0xF2793A, .symbol = L"star", .image = {}};
+        grouped.group = 3;
+        SessionTab lost;
+        lost.path = L"C:\\b.txt";
+        lost.group = 4;
+        const slipway::TabGroup group{
+            .number = 3, .name = L"Notizen", .look = {.symbol = L"code"}, .isCollapsed = true};
+        Assert::IsFalse(store.SaveTabs({{grouped, lost}, 0, {group}}).has_value());
+
+        const RestoredSession restored = store.Load().Value();
+        Assert::IsTrue(restored.groups == std::vector{group});
+        Assert::IsTrue(restored.tabs[0].tab == grouped);
+        // Its group does not exist.
+        Assert::AreEqual(slipway::TabGroup::None, restored.tabs[1].tab.group);
     }
 
     TEST_METHOD(StartsWithoutAnything)

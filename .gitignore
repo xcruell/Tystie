@@ -7,6 +7,3 @@
 # NuGet packages and build output
 packages/
 build/
-
-# Only on this computer
-docs/design/logo-ideas.html

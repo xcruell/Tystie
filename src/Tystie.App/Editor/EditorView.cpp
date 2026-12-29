@@ -33,6 +33,8 @@ constexpr uint64_t SymbolMargin = 1;
 constexpr uint64_t FoldMargin = 2;
 constexpr uint64_t BraceStyle = 34;
 constexpr uint64_t LonelyBraceStyle = 35;
+constexpr uint64_t IndentationStyle = 37;
+constexpr uint64_t WhitespaceDotSize = 2;
 // The first ones that lexers do not use.
 constexpr uint64_t MatchIndicator = 8;
 constexpr uint64_t ScopeIndicator = 9;
@@ -175,6 +177,7 @@ void EditorView::SetUp(XamlRoot const& root)
     Send(Message::SetScrollWidthTracking, true);
     Send(Message::SetScrollWidth, FirstScrollWidth);
     Send(Message::SetTabWidth, 4);
+    Send(Message::SetWhitespaceSize, WhitespaceDotSize);
     Send(Message::SetMultipleSelection, true);
     Send(Message::SetAdditionalSelectionTyping, true);
     Send(Message::SetCaretLineVisibleAlways, true);
@@ -266,6 +269,7 @@ void EditorView::AddHandlers()
             events.zoomed(static_cast<int>(Send(Message::GetZoom)));
         }
     }));
+    KeepFilesAway();
     m_control.ContextRequested([&errors = m_errors, events = m_events](
                                    auto const& sender, Input::ContextRequestedEventArgs const& args) {
         errors.Guard(ErrorContext, [&] {
@@ -278,6 +282,32 @@ void EditorView::AddHandlers()
             }
         });
     });
+}
+
+void EditorView::KeepFilesAway()
+{
+    // The control takes everything that is dropped for text. For files it fails, and the next message,
+    // whatever it is, reports that. While files are above the control, it therefore accepts nothing, and they
+    // belong to the window.
+    const auto accept = [&errors = m_errors](auto accepts) {
+        return winrt::box_value(
+            DragEventHandler{[&errors, accepts](auto const& sender, DragEventArgs const& args) {
+                errors.Guard(ErrorContext, [&] {
+                    sender.template as<CodeEditorControl>().SendMessage(Message::SetDragDropEnabled,
+                                                                        accepts(args), 0);
+                });
+            }});
+    };
+    const auto always = [](auto&&) { return true; };
+    const auto unlessFiles = [](DragEventArgs const& args) {
+        return !args.DataView().Contains(
+            winrt::Windows::ApplicationModel::DataTransfer::StandardDataFormats::StorageItems());
+    };
+    m_control.AddHandler(UIElement::DragEnterEvent(), accept(unlessFiles), true);
+    m_control.AddHandler(UIElement::DragOverEvent(), accept(unlessFiles), true);
+    // Without this, the user could not drag text either.
+    m_control.AddHandler(UIElement::DragLeaveEvent(), accept(always), true);
+    m_control.AddHandler(UIElement::DropEvent(), accept(always), true);
 }
 
 void EditorView::Show(const SyntaxPalette& colors)
@@ -301,6 +331,9 @@ void EditorView::Show(const SyntaxPalette& colors)
     {
         paint(element, colors.selection);
     }
+    paint(Part::WhiteSpace, colors.marks);
+    Send(Message::StyleSetFore, IndentationStyle, ToColor(colors.marks));
+    Send(Message::StyleSetBack, IndentationStyle, ToColor(colors.background));
     paint(Part::CaretLineBack, colors.currentLine);
     paint(Part::Caret, colors.caret);
     paint(Part::CaretAdditional, colors.caret);
@@ -414,6 +447,12 @@ void EditorView::ApplyView() const
          reinterpret_cast<int64_t>(view.folds ? "1" : "0"));
     Send(Message::SetMarginWidthN, FoldMargin,
          view.folds ? static_cast<int64_t>(slipway::ThemeResource<double>(L"EditorFoldMargin")) : 0);
+    Send(Message::SetViewWS,
+         static_cast<uint64_t>(view.showsWhitespace ? WhiteSpace::VisibleAlways : WhiteSpace::Invisible));
+    Send(Message::SetIndentationGuides,
+         static_cast<uint64_t>(view.showsIndentation ? IndentView::LookBoth : IndentView::None));
+    // The rest of a long line begins below its first letter.
+    Send(Message::SetWrapIndentMode, static_cast<uint64_t>(WrapIndentMode::Same));
     Send(Message::SetWrapMode, static_cast<uint64_t>(view.wraps && !m_isLarge ? Wrap::Word : Wrap::None));
     if (Send(Message::GetZoom) != view.zoom)
     {

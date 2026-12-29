@@ -2,6 +2,7 @@
 
 #include "Documents/TextFormat.h"
 #include "Editor/EditorView.h"
+#include "Slipway.Core/Domain/TabGroups.h"
 #include "Slipway.Core/Platform/FileStamp.h"
 
 namespace tystie
@@ -36,6 +37,9 @@ struct Document
     bool isFollowed{};
     // The user does not want to be asked about that any more.
     bool isFollowingDeclined{};
+    // Of its tab.
+    slipway::TabLook look;
+    int group{slipway::TabGroup::None};
     // While it is read or written.
     bool isBusy{};
     // While the user decides about a change by another program.

@@ -46,5 +46,6 @@ HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths\Tystie.exe
 
 - No administrator rights are needed.
 - Turning it off removes the key again. Nothing else is written.
-- Skerry shows the entry only if the key exists and the file in it exists as well.
+- Without the key, Skerry looks for `%LOCALAPPDATA%\Programs\Tystie\Tystie.exe`, where the single program
+  unpacks itself. The entry is only shown if one of these files exists.
 - `ProgramRegistration` in Slipway does this, for all programs of the family.

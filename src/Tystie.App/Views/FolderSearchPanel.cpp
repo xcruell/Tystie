@@ -172,18 +172,12 @@ void FolderSearchPanel::Close()
 
 void FolderSearchPanel::ChooseFolder()
 {
-    m_environment.chooser.Choose(slipway::ChoiceKind::Folder,
-                                 [this, isAlive = std::weak_ptr{m_isAlive}, &errors = m_environment.errors,
-                                  dispatcher = m_panel.DispatcherQueue()](const std::wstring& path) {
-                                     slipway::PostToUiThread(dispatcher, [this, isAlive, &errors, path] {
-                                         errors.Guard(ErrorContext, [&] {
-                                             if (isAlive.lock())
-                                             {
-                                                 m_folder.Text(path);
-                                             }
-                                         });
-                                     });
-                                 });
+    m_environment.chooser.ChooseFolder([this, isAlive = std::weak_ptr{m_isAlive}](const std::wstring& path) {
+        if (isAlive.lock())
+        {
+            m_folder.Text(path);
+        }
+    });
 }
 
 void FolderSearchPanel::StartOrStop()

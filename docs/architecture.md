@@ -11,8 +11,9 @@ languages come from Slipway, see its `docs/parts.md`. Files are only written wit
 | `Documents/EncodingNames` | Encodings that are offered, and their names |
 | `Documents/DocumentLoader` | Reading a file, with progress and cancelling |
 | `Documents/FileWatcher` | Noticing changes by other programs, by asking every 1.5 seconds |
-| `Session/SessionStore` | The backups of texts that are not saved. The file name is made from the content, so a damaged one is noticed. |
+| `Session/SessionStore` | The open tabs with their groups, and the backups of texts that are not saved. The file name is made from the content, so a damaged one is noticed. |
 | `Languages/` | Reading `assets/languages` and `assets/lexers`, and recognizing the language of a file |
+| `Languages/OfferedFiles` | The file types for which Windows may offer Tystie, with their icons |
 | `Search/` | Finding and replacing in a text, in files and in folders. `PatternMatcher` is the only class that knows PCRE2. |
 | `Markdown/MarkdownDocument` | Turning Markdown into a tree. The only class that knows md4c. |
 | `Markdown/LinkTarget` | Where a link leads, and which pictures may be shown |
@@ -33,7 +34,7 @@ languages come from Slipway, see its `docs/parts.md`. Files are only written wit
 | `Editor/SyntaxPalette` | Turning a color style into the colors of the editor |
 | `Editor/ColorSwatches` | The small colors behind the lines, and choosing another color |
 | `ViewModels/Document` | What one tab shows |
-| `ViewModels/DocumentsViewModel` | Opening, saving, closing, and what happens when a file changes outside. Asks through `DocumentQuestions`. |
+| `ViewModels/DocumentsViewModel` | Opening, saving, closing, groups of tabs, and what happens when a file changes outside. Asks through `DocumentQuestions`. |
 | `ViewModels/SessionViewModel` | Backing up while typing, and bringing everything back at the start |
 | `ViewModels/SearchViewModel` | The search in the active document |
 | `ViewModels/FolderSearchViewModel` | The search in a folder, and replacing what was chosen |
@@ -41,7 +42,9 @@ languages come from Slipway, see its `docs/parts.md`. Files are only written wit
 | `ViewModels/CompareViewModel` | Two texts and their comparison, calculated in the background |
 | `ViewModels/Attempt` | Carrying an error from a background thread back |
 | `Views/DocumentDialogs` | Those questions as dialogs, and choosing files |
-| `Views/MainWindow` | Commands, tabs, menus, and what is visible |
+| `Views/DocumentTabs` | The tabs and their groups, with a menu for each |
+| `Views/TabLookDialog` | Choosing the color and icon of a tab or group, and the name of a group |
+| `Views/MainWindow` | Commands, menus, and what is visible |
 | `Views/StatusBar` | Caret, language, line endings, encoding |
 | `Views/FindBar`, `Views/FolderSearchPanel`, `Views/SearchControls` | The two searches, and the fields and buttons they share |
 | `Views/MatchMarks` | The marks beside the scroll bar |

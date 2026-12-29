@@ -165,6 +165,7 @@ private:
     int64_t Send(Message message, uint64_t first = 0, int64_t second = 0) const;
     void SetUp(winrt::Microsoft::UI::Xaml::XamlRoot const& root);
     void AddHandlers();
+    void KeepFilesAway();
     void ApplyView() const;
     void ShowNotes() const;
     void UpdateLineNumbers() const;

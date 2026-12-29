@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Slipway.Core/Shell/FileChooser.h"
+#include "Slipway/Files/FileChooser.h"
 #include "Slipway/Controls/CommandMenu.h"
 #include "ViewModels/CompareViewModel.h"
 #include "ViewModels/DocumentsViewModel.h"
@@ -13,8 +13,8 @@ class CompareSources
 {
 public:
     // show runs as soon as both texts are there.
-    CompareSources(DocumentsViewModel& documents, CompareViewModel& compare, slipway::FileChooser& chooser,
-                   winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, std::function<void()> show,
+    CompareSources(DocumentsViewModel& documents, CompareViewModel& compare,
+                   const slipway::FileChooser& chooser, std::function<void()> show,
                    slipway::ErrorReporter& errors);
 
     // The menu must not outlive the program, but it may outlive this.
@@ -28,8 +28,7 @@ private:
     {
         DocumentsViewModel& documents;
         CompareViewModel& compare;
-        slipway::FileChooser& chooser;
-        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher;
+        const slipway::FileChooser& chooser;
         std::function<void()> show;
         slipway::ErrorReporter& errors;
     };

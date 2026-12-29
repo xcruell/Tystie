@@ -10,9 +10,14 @@ namespace
 using ABI::Windows::Data::Json::IJsonObject;
 
 constexpr std::pair<const wchar_t*, bool ViewSettings::*> ViewSwitches[] = {
-    {L"showsLineNumbers", &ViewSettings::showsLineNumbers}, {L"folds", &ViewSettings::folds},
-    {L"matchesBraces", &ViewSettings::matchesBraces},       {L"showsColors", &ViewSettings::showsColors},
-    {L"showsPreview", &ViewSettings::showsPreview},         {L"wraps", &ViewSettings::wraps}};
+    {L"showsLineNumbers", &ViewSettings::showsLineNumbers},
+    {L"folds", &ViewSettings::folds},
+    {L"matchesBraces", &ViewSettings::matchesBraces},
+    {L"showsColors", &ViewSettings::showsColors},
+    {L"showsWhitespace", &ViewSettings::showsWhitespace},
+    {L"showsIndentation", &ViewSettings::showsIndentation},
+    {L"showsPreview", &ViewSettings::showsPreview},
+    {L"wrapsLines", &ViewSettings::wraps}};
 
 void WriteView(IJsonObject* object, const ViewSettings& view)
 {

@@ -14,6 +14,8 @@ struct SyntaxPalette
     slipway::ColorValue background;
     slipway::ColorValue text;
     slipway::ColorValue lineNumbers;
+    // Dots for spaces, and lines for the indentation. Visible, but far behind the text.
+    slipway::ColorValue marks;
     slipway::ColorValue currentLine;
     slipway::ColorValue selection;
     slipway::ColorValue caret;

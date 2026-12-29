@@ -23,10 +23,9 @@ slipway::Command CreateEntry(std::wstring name, std::function<void()> execute)
 } // namespace
 
 CompareSources::CompareSources(DocumentsViewModel& documents, CompareViewModel& compare,
-                               slipway::FileChooser& chooser,
-                               winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher,
-                               std::function<void()> show, slipway::ErrorReporter& errors)
-    : m_parts{documents, compare, chooser, std::move(dispatcher), std::move(show), errors}
+                               const slipway::FileChooser& chooser, std::function<void()> show,
+                               slipway::ErrorReporter& errors)
+    : m_parts{documents, compare, chooser, std::move(show), errors}
 {
 }
 
@@ -78,14 +77,9 @@ void CompareSources::CompareWithSaved(const Parts& parts)
 
 void CompareSources::CompareWithFile(const Parts& parts)
 {
-    parts.chooser.Choose(slipway::ChoiceKind::AnyFile, [parts](const std::wstring& path) {
-        slipway::PostToUiThread(parts.dispatcher, [parts, path] {
-            parts.errors.Guard(L"Comparison", [&] {
-                parts.compare.CompareWithFile(path, slipway::NameIn(path), std::nullopt,
-                                              CompareViewModel::SourceOf(parts.documents.Active()),
-                                              parts.show);
-            });
-        });
+    parts.chooser.ChooseFile({}, [parts](const std::wstring& path) {
+        parts.compare.CompareWithFile(path, slipway::NameIn(path), std::nullopt,
+                                      CompareViewModel::SourceOf(parts.documents.Active()), parts.show);
     });
 }
 

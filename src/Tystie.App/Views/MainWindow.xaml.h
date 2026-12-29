@@ -8,12 +8,12 @@
 #include "Slipway/Commands/WindowCommands.h"
 #include "Slipway/Controls/CommandMenu.h"
 #include "Slipway/Controls/SplitPanes.h"
-#include "Slipway/Controls/TabStrip.h"
 #include "Slipway/Themes/DesktopGlass.h"
 #include "Slipway/Window/WindowFrame.h"
 #include "Editor/ColorSwatches.h"
 #include "Views/ComparePage.h"
 #include "Views/CompareSources.h"
+#include "Views/DocumentTabs.h"
 #include "Views/FindBar.h"
 #include "Views/FolderSearchPanel.h"
 #include "Views/FollowBar.h"
@@ -61,6 +61,8 @@ private:
     void AddToMenu(slipway::CommandMenu& menu, std::initializer_list<const wchar_t*> names) const;
     void AddRecentFiles(slipway::CommandMenu& menu) const;
     void AddViewOptions(slipway::CommandMenu& menu) const;
+    // Null for a name that no command has.
+    [[nodiscard]] const slipway::Command* FindCommand(const wchar_t* name) const;
     void SearchCommands();
     void ToggleSettings();
     // Shows the active document and its state.
@@ -92,7 +94,7 @@ private:
     std::unique_ptr<slipway::WindowFrame> m_frame;
     com_ptr<slipway::DesktopGlass> m_glass;
     std::unique_ptr<slipway::WindowCommands> m_commands;
-    std::unique_ptr<slipway::TabStrip> m_tabs;
+    std::unique_ptr<tystie::DocumentTabs> m_tabs;
     std::unique_ptr<tystie::StatusBar> m_statusBar;
     std::unique_ptr<tystie::FollowBar> m_followBar;
     std::unique_ptr<tystie::FindBar> m_findBar;

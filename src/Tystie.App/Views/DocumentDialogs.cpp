@@ -5,6 +5,7 @@
 #include "Language/Texts.h"
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Slipway.Core/Language/Language.h"
+#include "Slipway/Controls/NumberField.h"
 #include "Slipway/Controls/StyledElements.h"
 #include "Slipway/Controls/UnsavedChanges.h"
 #include "Slipway/Themes/ThemeResource.h"
@@ -14,7 +15,6 @@ namespace tystie
 
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
-using namespace winrt::Microsoft::Windows::Storage::Pickers;
 
 namespace
 {
@@ -94,38 +94,11 @@ void AskAboutChange(FrameworkElement const& owner, const std::wstring& name, Cha
     });
 }
 
-winrt::fire_and_forget ChooseSavePath(winrt::Microsoft::UI::WindowId window, std::wstring path,
-                                      std::wstring name, std::function<void(std::wstring)> chosen,
-                                      slipway::ErrorReporter& errors)
-{
-    try
-    {
-        const FileSavePicker picker{window};
-        const std::filesystem::path suggested{name};
-        const std::wstring ending = suggested.has_extension() ? suggested.extension().wstring() : L".txt";
-        picker.FileTypeChoices().Insert(
-            ending, winrt::single_threaded_vector<winrt::hstring>({winrt::hstring{ending}}));
-        picker.FileTypeChoices().Insert(L"*.*", winrt::single_threaded_vector<winrt::hstring>({L"."}));
-        picker.SuggestedFileName(suggested.wstring());
-        if (!path.empty())
-        {
-            picker.SuggestedFolder(std::filesystem::path{path}.parent_path().wstring());
-        }
-        if (const PickFileResult result = co_await picker.PickSaveFileAsync())
-        {
-            chosen(std::wstring{result.Path()});
-        }
-    }
-    catch (...)
-    {
-        errors.ReportCurrentException(L"Choice of a file");
-    }
-}
-
 } // namespace
 
 DocumentQuestions CreateDocumentQuestions(FrameworkElement const& owner, std::function<void()> compare,
-                                          slipway::DialogQueue& dialogs, slipway::ErrorReporter& errors)
+                                          const slipway::FileChooser& chooser, slipway::DialogQueue& dialogs,
+                                          slipway::ErrorReporter& errors)
 {
     const auto weakOwner = winrt::make_weak(owner);
     // A question for a window that is gone has no answer.
@@ -167,39 +140,13 @@ DocumentQuestions CreateDocumentQuestions(FrameworkElement const& owner, std::fu
         ask(texts.reopenAs(), texts.discardForReopening(),
             {slipway::CurrentTexts().doNotSave(), std::move(discard)});
     };
-    questions.savePath = [weakOwner, &errors](const Document& document, auto chosen) {
-        if (const auto window = weakOwner.get())
-        {
-            ChooseSavePath(window.XamlRoot().ContentIslandEnvironment().AppWindowId(), document.path,
-                           document.name, std::move(chosen), errors);
-        }
+    questions.savePath = [&chooser](const Document& document, auto chosen) {
+        const std::filesystem::path suggested{document.name};
+        chooser.ChooseSavePath({.name = suggested.has_extension() ? document.name : document.name + L".txt",
+                                .folder = std::filesystem::path{document.path}.parent_path()},
+                               std::move(chosen));
     };
     return questions;
-}
-
-winrt::fire_and_forget ChooseFiles(winrt::Microsoft::UI::WindowId window,
-                                   std::function<void(std::vector<std::wstring>)> chosen,
-                                   slipway::ErrorReporter& errors)
-{
-    try
-    {
-        const FileOpenPicker picker{window};
-        picker.FileTypeFilter().Append(L"*");
-        const auto results = co_await picker.PickMultipleFilesAsync();
-        std::vector<std::wstring> paths;
-        for (const PickFileResult& result : results)
-        {
-            paths.emplace_back(result.Path());
-        }
-        if (!paths.empty())
-        {
-            chosen(std::move(paths));
-        }
-    }
-    catch (...)
-    {
-        errors.ReportCurrentException(L"Choice of a file");
-    }
 }
 
 void AskForLine(FrameworkElement const& owner, const CaretPlace& caret, std::function<void(size_t)> chosen,
@@ -207,7 +154,9 @@ void AskForLine(FrameworkElement const& owner, const CaretPlace& caret, std::fun
 {
     const Texts& texts = CurrentTexts();
     const StackPanel panel;
-    const TextBox field = slipway::AddField(panel, texts.lineNumber(), std::to_wstring(caret.line));
+    constexpr slipway::NumberRange Lines{1, std::numeric_limits<int>::max()};
+    const TextBox field =
+        slipway::AddNumberField(panel, texts.lineNumber(), static_cast<int>(caret.line), Lines, errors);
     const ContentDialog dialog = slipway::BuildDialog(owner, texts.goToLine(), panel);
     dialog.PrimaryButtonText(texts.goToLine());
     dialog.CloseButtonText(slipway::CurrentTexts().cancel());
@@ -216,16 +165,9 @@ void AskForLine(FrameworkElement const& owner, const CaretPlace& caret, std::fun
     slipway::ShowForm(
         dialog,
         [field, line] {
-            // Longer numbers than any file has lines are not needed.
-            constexpr size_t MostDigits = 10;
-            const std::wstring text{field.Text()};
-            if (text.empty() || text.size() > MostDigits ||
-                text.find_first_not_of(L"0123456789") != text.npos)
-            {
-                return false;
-            }
-            *line = std::max<size_t>(std::stoull(text), 1);
-            return true;
+            const auto number = slipway::ParseWholeNumber(field.Text(), Lines);
+            *line = static_cast<size_t>(number.value_or(Lines.least));
+            return number.has_value();
         },
         [line, chosen = std::move(chosen)] { chosen(*line); }, dialogs, errors);
 }
