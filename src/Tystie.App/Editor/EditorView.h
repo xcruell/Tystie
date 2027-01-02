@@ -163,6 +163,8 @@ private:
 
     // The result of a message, after checking whether it has worked.
     int64_t Send(Message message, uint64_t first = 0, int64_t second = 0) const;
+    // The error since the last call, or 0.
+    [[nodiscard]] int64_t TakeStatus() const;
     void SetUp(winrt::Microsoft::UI::Xaml::XamlRoot const& root);
     void AddHandlers();
     void KeepFilesAway();

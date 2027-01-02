@@ -44,7 +44,9 @@ MarkdownView::MarkdownView(PreviewViewModel& preview, PreviewPictures& pictures,
     : m_preview{preview}, m_pictures{pictures}, m_documents{documents}, m_openFile{std::move(openFile)},
       m_errors{errors}, m_elements{root,
                                    documents.Languages(),
-                                   [this](const std::wstring& link) { FollowLink(link); },
+                                   {.followLink = [this](const std::wstring& link) { FollowLink(link); },
+                                    .tick = [this](FrameworkElement const& mark,
+                                                   size_t taskNumber) { return Tick(mark, taskNumber); }},
                                    pictures,
                                    icons,
                                    errors},
@@ -107,7 +109,7 @@ void MarkdownView::Update()
     size_t same = 0;
     size_t sameAtEnd = 0;
     if (m_shown && m_shown->documentPath == preview->documentPath && m_shown->pictures == preview->pictures &&
-        m_shown->loadsPictures == preview->loadsPictures)
+        m_shown->choices == preview->choices)
     {
         const auto old = [this](size_t element) -> const MarkdownBlock& {
             return m_shown
@@ -124,6 +126,14 @@ void MarkdownView::Update()
         {
             ++sameAtEnd;
         }
+    }
+    if (same == elements.Size() && same == blocks.size())
+    {
+        // Nothing moves, such as after a task was ticked.
+        m_shown = preview;
+        m_firstMissing = m_missingEnd = same;
+        Follow();
+        return;
     }
     while (elements.Size() > same + sameAtEnd)
     {
@@ -246,6 +256,29 @@ void MarkdownView::FollowLink(const std::wstring& link)
     case LinkTarget::Kind::Other:
         break;
     }
+}
+
+bool MarkdownView::Tick(FrameworkElement const& mark, size_t taskNumber)
+{
+    DependencyObject outermost = mark;
+    for (auto parent = Media::VisualTreeHelper::GetParent(outermost); parent && parent != m_blocks;
+         parent = Media::VisualTreeHelper::GetParent(outermost))
+    {
+        outermost = parent;
+    }
+    uint32_t element = 0;
+    if (!m_blocks.Children().IndexOf(outermost.as<UIElement>(), element) || m_shown != m_preview.Result())
+    {
+        return false;
+    }
+    const size_t block = element < m_firstMissing ? element : element + m_missingEnd - m_firstMissing;
+    if (!m_preview.Tick(block, taskNumber))
+    {
+        return false;
+    }
+    // The element shows it already.
+    m_shown = m_preview.Result();
+    return true;
 }
 
 void MarkdownView::ScrollToHeading(std::wstring_view anchor) const

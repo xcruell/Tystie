@@ -19,6 +19,17 @@ enum class PreviewPlace
 class PreviewViewModel
 {
 public:
+    // What the user has chosen for all previews.
+    struct Choices
+    {
+        // From the internet.
+        bool loadsPictures{};
+        bool showsCopyButtons{};
+        bool ticksTasks{};
+
+        [[nodiscard]] bool operator==(const Choices&) const = default;
+    };
+
     struct Preview
     {
         std::vector<MarkdownBlock> blocks;
@@ -27,8 +38,7 @@ public:
         // Links are relative to it. Empty for a text that is not saved.
         std::wstring documentPath;
         bool isTooLarge{};
-        // The user allows it.
-        bool loadsPictures{};
+        Choices choices;
         // The document is changing.
         bool isWhileTyping{};
     };
@@ -53,6 +63,9 @@ public:
     void Check();
     // Null until the first document was read.
     [[nodiscard]] const std::shared_ptr<const Preview>& Result() const noexcept;
+    // Ticks a task off in the text and in the result, or takes that back. block is the number of one in the
+    // result. False if the text is locked, or has changed since it was read.
+    [[nodiscard]] bool Tick(size_t block, size_t taskNumber);
 
 private:
     winrt::fire_and_forget ReadInBackground(bool isWhileTyping);
@@ -63,7 +76,7 @@ private:
         const EditorView* editor{};
         uint64_t version{};
         std::wstring path;
-        bool loadsPictures{};
+        Choices choices;
 
         [[nodiscard]] bool operator==(const State&) const = default;
     };
@@ -76,6 +89,8 @@ private:
     // The newest one that is read or will be read.
     State m_requested;
     std::shared_ptr<const Preview> m_result;
+    // The version of the text with the places in m_result.
+    uint64_t m_resultVersion{};
 };
 
 } // namespace tystie

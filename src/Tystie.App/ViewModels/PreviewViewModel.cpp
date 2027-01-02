@@ -106,8 +106,13 @@ void PreviewViewModel::Check()
         return;
     }
     const Document& document = m_documents.Active();
-    State state{document.editor.get(), document.editor->Version(), document.path,
-                m_settings.Current().view.loadsPictures};
+    const ViewSettings& view = m_settings.Current().view;
+    State state{document.editor.get(),
+                document.editor->Version(),
+                document.path,
+                {.loadsPictures = view.loadsPictures,
+                 .showsCopyButtons = view.showsCopyButtons,
+                 .ticksTasks = view.ticksTasks}};
     if (state == m_requested)
     {
         return;
@@ -130,6 +135,28 @@ const std::shared_ptr<const PreviewViewModel::Preview>& PreviewViewModel::Result
     return m_result;
 }
 
+bool PreviewViewModel::Tick(size_t block, size_t taskNumber)
+{
+    const EditorView& editor = *m_documents.Active().editor;
+    if (!m_result || &editor != m_requested.editor || editor.Version() != m_resultVersion ||
+        editor.IsLocked())
+    {
+        return false;
+    }
+    auto ticked = std::make_shared<Preview>(*m_result);
+    MarkdownBlock* const task = FindTask(ticked->blocks.at(block), taskNumber);
+    if (!task)
+    {
+        return false;
+    }
+    task->isDone = !*task->isDone;
+    editor.Replace({{{task->taskMark, 1}, *task->isDone ? "x" : " "}});
+    // All places are where they were, so the next task can be ticked before the text is read again.
+    m_result = std::move(ticked);
+    m_resultVersion = editor.Version();
+    return true;
+}
+
 winrt::fire_and_forget PreviewViewModel::ReadInBackground(bool isWhileTyping)
 {
     try
@@ -148,12 +175,13 @@ winrt::fire_and_forget PreviewViewModel::ReadInBackground(bool isWhileTyping)
 
         co_await uiThread;
         Preview preview = outcome();
-        preview.loadsPictures = state.loadsPictures;
+        preview.choices = state.choices;
         preview.isWhileTyping = isWhileTyping;
         // Otherwise a newer one is on its way.
         if (state == m_requested)
         {
             m_result = std::make_shared<const Preview>(std::move(preview));
+            m_resultVersion = state.version;
             m_changed();
         }
     }

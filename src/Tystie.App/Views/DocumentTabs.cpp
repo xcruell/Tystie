@@ -2,6 +2,7 @@
 #include "Views/DocumentTabs.h"
 
 #include "Language/Texts.h"
+#include "Platform/FileManager.h"
 #include "Slipway.Core/Language/Language.h"
 #include "Slipway/Controls/CommandMenu.h"
 #include "Themes/Icons.h"
@@ -28,6 +29,8 @@ DocumentTabs::DocumentTabs(DocumentsViewModel& documents, TabLookServices servic
       m_strip{{.activate = [&documents](size_t tab) { documents.Activate(tab); },
                .close = [&documents](size_t tab) { documents.Close(tab); },
                .openNew = [&documents] { documents.AddNew(); },
+               .move = [&documents](size_t tab, size_t place) { documents.Move(tab, place); },
+               .moved = [&documents](size_t tab) { documents.SettleGroup(tab); },
                .showMenu = [this](size_t tab, Owner const& owner,
                                   Position position) { ShowMenu(tab, owner, position); },
                .toggleGroup =
@@ -136,6 +139,17 @@ void DocumentTabs::ShowMenu(size_t tab, Owner const& owner, Position position)
                 },
                 m_services);
         }));
+    if (!document->path.empty())
+    {
+        const std::wstring name = texts.showIn(IsSkerryInstalled() ? L"Skerry" : L"Windows Explorer");
+        menu.Add(CreateAction(name.c_str(), Icon::Folder,
+                              [&errors = m_services.errors, name, path = document->path] {
+                                  if (const auto error = ShowInFileManager(path))
+                                  {
+                                      errors.Report(name, error->Message());
+                                  }
+                              }));
+    }
     menu.AddSeparator();
     menu.Add(CreateAction(slipway::CurrentTexts().closeTab(), Icon::CloseTab,
                           run([](DocumentsViewModel& all, size_t place) { all.Close(place); })));

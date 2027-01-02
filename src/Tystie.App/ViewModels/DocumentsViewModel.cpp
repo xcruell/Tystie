@@ -346,13 +346,29 @@ void DocumentsViewModel::MoveToGroup(size_t tab, int group)
 
 void DocumentsViewModel::ChangeGroupOf(size_t tab, int group)
 {
-    std::vector<int> groups;
-    for (const DocumentRef& document : m_documents.All())
-    {
-        groups.push_back(document->group);
-    }
+    const std::vector<int> groups = GroupNumbers();
     m_documents.All()[tab]->group = group;
     m_documents.Move(tab, slipway::PlaceInGroup(groups, tab, group));
+}
+
+std::vector<int> DocumentsViewModel::GroupNumbers() const
+{
+    std::vector<int> groups;
+    std::ranges::transform(m_documents.All(), std::back_inserter(groups),
+                           [](const DocumentRef& document) { return document->group; });
+    return groups;
+}
+
+void DocumentsViewModel::Move(size_t tab, size_t place)
+{
+    m_documents.Move(tab, place);
+    ReportChange();
+}
+
+void DocumentsViewModel::SettleGroup(size_t tab)
+{
+    m_documents.All()[tab]->group = slipway::GroupAfterDrag(GroupNumbers(), tab);
+    ReportChange();
 }
 
 void DocumentsViewModel::ChangeGroup(const slipway::TabGroup& group)

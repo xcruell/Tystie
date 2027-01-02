@@ -82,6 +82,10 @@ public:
     int AddGroup(size_t tab, std::wstring name);
     // TabGroup::None to leave the current one.
     void MoveToGroup(size_t tab, int group);
+    // While the user drags it. place counts without the tab itself. Call SettleGroup afterwards.
+    void Move(size_t tab, size_t place);
+    // The tab may have been dragged into a group, or away from its own.
+    void SettleGroup(size_t tab);
     // Identified by its number.
     void ChangeGroup(const slipway::TabGroup& group);
     void DissolveGroup(int group);
@@ -117,6 +121,8 @@ private:
     void Close(const std::vector<DocumentRef>& documents);
     void Remove(const DocumentRef& document);
     void ChangeGroupOf(size_t tab, int group);
+    // Of every tab.
+    [[nodiscard]] std::vector<int> GroupNumbers() const;
     void RemoveEmptyGroups();
     void Show(const DocumentRef& document, LoadedDocument loaded);
     winrt::fire_and_forget Load(DocumentRef document, std::optional<unsigned> codePage, Finished loaded);

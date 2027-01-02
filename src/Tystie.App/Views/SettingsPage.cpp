@@ -91,6 +91,8 @@ void SettingsPage::ShowEditor()
     addSwitch(texts.wordWrap(), &ViewSettings::wraps);
     const auto preview =
         slipway::AddCard(m_page->Page(), m_services.sections, texts.preview(), L"settings.preview");
+    addSwitchTo(preview, texts.copyButtons(), &ViewSettings::showsCopyButtons);
+    addSwitchTo(preview, texts.tickTasks(), &ViewSettings::ticksTasks);
     addSwitchTo(preview, texts.loadPictures(), &ViewSettings::loadsPictures);
     slipway::AddHint(preview, texts.loadPicturesHint());
     const auto recovery =

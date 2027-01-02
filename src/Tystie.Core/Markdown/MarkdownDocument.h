@@ -75,8 +75,12 @@ struct MarkdownBlock
     unsigned level{};
     // Of the first item, if the list has numbers.
     std::optional<unsigned> firstNumber;
-    // Only for an item that can be ticked off.
+    // Only for an item or a heading that can be ticked off.
     std::optional<bool> isDone;
+    // Then: counts from 0 within the outermost block, and where the character between the brackets is, in
+    // bytes.
+    size_t taskNumber{};
+    size_t taskMark{};
     // For a quote.
     std::optional<Notice> notice;
     // For a cell, a paragraph, a heading and a table.
@@ -98,6 +102,9 @@ struct MarkdownBlock
 // text is UTF-8 with up to 4 GB. Common HTML is read as what it
 // shows, such as pictures, headings and formats. Nothing in it ever runs, and unknown tags remain text.
 [[nodiscard]] std::vector<MarkdownBlock> ParseMarkdown(std::string_view text);
+
+// outermost is one of the blocks that ParseMarkdown returns. Null if it has no task with this number.
+[[nodiscard]] MarkdownBlock* FindTask(MarkdownBlock& outermost, size_t taskNumber);
 
 // What a link like #my-heading calls a heading, in the way that GitHub does. The same one again gets a
 // number, which is up to the caller.

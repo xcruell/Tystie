@@ -80,9 +80,30 @@ std::vector<MarkdownBlock> ParseMarkdown(std::string_view text)
     return parsing.tree.Take();
 }
 
+MarkdownBlock* FindTask(MarkdownBlock& outermost, size_t taskNumber)
+{
+    if (outermost.isDone && outermost.taskNumber == taskNumber)
+    {
+        return &outermost;
+    }
+    for (MarkdownBlock& child : outermost.children)
+    {
+        if (MarkdownBlock* const task = FindTask(child, taskNumber))
+        {
+            return task;
+        }
+    }
+    return nullptr;
+}
+
 std::wstring AnchorOf(const MarkdownBlock& heading)
 {
     std::wstring anchor;
+    if (heading.isDone)
+    {
+        // For GitHub, the brackets are a part of the text.
+        anchor = *heading.isDone ? L"x-" : L"--";
+    }
     for (const MarkdownSpan& span : heading.spans)
     {
         for (const wchar_t character : span.text)

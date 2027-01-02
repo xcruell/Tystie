@@ -50,7 +50,7 @@ To get rid of Tystie, turn off **Open with** in its settings if you use it, then
 ### Write and read
 
 - Colors for more than 30 languages, matching the color style you picked
-- Markdown with a preview beside the text that scrolls along, or the preview alone. It understands the HTML and the notices that are common on GitHub. Pictures from the internet stay out unless you turn them on
+- Markdown with a preview beside the text that scrolls along, or the preview alone. It understands the HTML and the notices that are common on GitHub, copies code with a click, and ticks check boxes with Ctrl+click. Pictures from the internet stay out unless you turn them on
 - Long lines go on below instead of running out of the window. They stay one line, also when you copy them. One click in the status bar turns that off
 - Spaces, tabs and lines for the indentation can be made visible
 - Swatches beside colors such as `#3A9BF5`. Click one to pick another color

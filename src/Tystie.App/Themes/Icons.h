@@ -29,6 +29,7 @@ inline constexpr slipway::IconName Replace{L"fluent-color/arrow-sync"};
 inline constexpr slipway::IconName Folder{L"custom/folder"};
 inline constexpr slipway::IconName SearchFolder{L"fluent-color/document-folder"};
 inline constexpr slipway::IconName FollowLog{L"fluent-color/data-line"};
+inline constexpr slipway::IconName Done{L"fluent-color/checkmark-circle"};
 inline constexpr slipway::IconName Preview{L"fluent-color/book-open"};
 inline constexpr slipway::IconName Picture{L"fluent-color/image"};
 inline constexpr slipway::IconName PictureMissing{L"fluent-color/image-off"};

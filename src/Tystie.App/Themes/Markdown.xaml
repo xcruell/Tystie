@@ -16,9 +16,13 @@
     <x:Double x:Key="MarkdownListSpacing">6</x:Double>
     <Thickness x:Key="MarkdownMarkerMargin">8,0,10,0</Thickness>
     <Thickness x:Key="MarkdownTaskMargin">6,3,10,0</Thickness>
+    <Thickness x:Key="MarkdownHeadingTaskMargin">6,8,10,0</Thickness>
     <Thickness x:Key="MarkdownQuoteLine">3,0,0,0</Thickness>
     <Thickness x:Key="MarkdownQuotePadding">14,2,0,2</Thickness>
     <Thickness x:Key="MarkdownCodePadding">14,10,14,12</Thickness>
+    <x:Double x:Key="MarkdownCopySize">28</x:Double>
+    <!-- Into the padding of the code, so that one line does not get higher. -->
+    <Thickness x:Key="MarkdownCopyMargin">10,-6,-8,-6</Thickness>
     <Thickness x:Key="MarkdownRuleMargin">0,6,0,6</Thickness>
     <Thickness x:Key="MarkdownCellPadding">10,6,10,7</Thickness>
     <Thickness x:Key="MarkdownCellLine">0,0,0,1</Thickness>
@@ -92,12 +96,14 @@
         <Setter Property="TextAlignment" Value="Right" />
     </Style>
 
-    <!-- Only shows what the text says. -->
     <Style x:Key="MarkdownTaskStyle" BasedOn="{StaticResource MarkStyle}" TargetType="ToggleButton">
-        <Setter Property="IsHitTestVisible" Value="False" />
-        <Setter Property="IsTabStop" Value="False" />
         <Setter Property="Margin" Value="{StaticResource MarkdownTaskMargin}" />
         <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+
+    <!-- In the middle of the text, which has the same space above. -->
+    <Style x:Key="MarkdownHeadingTaskStyle" BasedOn="{StaticResource MarkStyle}" TargetType="ToggleButton">
+        <Setter Property="Margin" Value="{StaticResource MarkdownHeadingTaskMargin}" />
     </Style>
 
     <Style x:Key="MarkdownQuoteStyle" TargetType="Border">
@@ -138,6 +144,13 @@
         <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
         <Setter Property="FontSize" Value="{StaticResource MarkdownCodeFontSize}" />
         <Setter Property="LineHeight" Value="0" />
+    </Style>
+
+    <Style x:Key="MarkdownCopyStyle" BasedOn="{StaticResource IconButtonStyle}" TargetType="Button">
+        <Setter Property="Width" Value="{StaticResource MarkdownCopySize}" />
+        <Setter Property="Height" Value="{StaticResource MarkdownCopySize}" />
+        <Setter Property="Margin" Value="{StaticResource MarkdownCopyMargin}" />
+        <Setter Property="VerticalAlignment" Value="Top" />
     </Style>
 
     <Style x:Key="MarkdownPictureStyle" TargetType="Image">

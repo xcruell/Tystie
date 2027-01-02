@@ -148,15 +148,31 @@ Controls::Control EditorView::Element() const
 
 int64_t EditorView::Send(Message message, uint64_t first, int64_t second) const
 {
-    const int64_t result = m_control.SendMessage(message, first, second);
-    // Without this, too little memory would go unnoticed, and a part of the text would be missing.
-    if (const int64_t status = m_control.SendMessage(Message::GetStatus, 0, 0); status != 0)
+    // Scintilla also keeps errors from its own work, such as drawing. They must not stop something else, such
+    // as saving the text. With too little memory, however, a part of the text may be missing.
+    if (const int64_t status = TakeStatus(); status != 0)
     {
-        m_control.SendMessage(Message::SetStatus, 0, 0);
+        THROW_HR_IF_MSG(E_OUTOFMEMORY, status == OutOfMemory, "Scintilla had too little memory");
+        m_errors.Log(L"Editor", std::format(L"Scintilla reports {} before message {}", status,
+                                            static_cast<int>(message)));
+    }
+    const int64_t result = m_control.SendMessage(message, first, second);
+    if (const int64_t status = TakeStatus(); status != 0)
+    {
         THROW_HR_MSG(status == OutOfMemory ? E_OUTOFMEMORY : E_FAIL, "Scintilla reports %lld for message %d",
                      status, static_cast<int>(message));
     }
     return result;
+}
+
+int64_t EditorView::TakeStatus() const
+{
+    const int64_t status = m_control.SendMessage(Message::GetStatus, 0, 0);
+    if (status != 0)
+    {
+        m_control.SendMessage(Message::SetStatus, 0, 0);
+    }
+    return status;
 }
 
 void EditorView::SetUp(XamlRoot const& root)

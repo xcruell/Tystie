@@ -59,6 +59,8 @@ private:
     void AddText(MarkdownBlock& block, MarkdownSpan::Kind kind, std::wstring text) const;
     // True if the text so far only says that the quote is a notice.
     [[nodiscard]] bool TakeNotice();
+    // GitHub only ticks off items. Headings that begin in the same way are common in plans, though.
+    void TakeTask();
     void RememberPosition(std::string_view text);
 
     // HTML arrives in parts, but a tag is only complete at the end.
@@ -77,6 +79,8 @@ private:
     // From the outermost to the innermost.
     std::vector<Level> m_open;
     size_t m_skippedLevels{};
+    // In the current outermost block.
+    size_t m_tasks{};
     bool m_hasLooseText{};
     int m_bold{};
     int m_italic{};

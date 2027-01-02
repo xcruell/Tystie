@@ -410,6 +410,22 @@ void MainWindow::AddCommands()
          .isChecked = [&preview =
                            m_services.preview] { return preview.Place() != tystie::PreviewPlace::Hidden; },
          .icon = Icon::Preview});
+    m_commands->Add(
+        {.id = slipway::CommandName{L"previewOnly"},
+         .name = texts.previewOnly(),
+         .canExecute = [&preview = m_services.preview] { return preview.IsAvailable(); },
+         .execute =
+             [weakSelf = get_weak()] {
+                 if (const auto self = weakSelf.get())
+                 {
+                     using tystie::PreviewPlace;
+                     self->ShowPreview(self->m_previewPlace == PreviewPlace::Alone ? PreviewPlace::Hidden
+                                                                                   : PreviewPlace::Alone);
+                 }
+             },
+         .isChecked = [&preview =
+                           m_services.preview] { return preview.Place() == tystie::PreviewPlace::Alone; },
+         .icon = Icon::Preview});
     AddViewCommands();
 }
 
@@ -601,7 +617,7 @@ void MainWindow::ShowMenu()
     AddToMenu(menu, {L"newFile", L"open"});
     AddRecentFiles(menu);
     AddToMenu(menu, {L"save", L"saveAs", L"closeTab", L"", L"undo", L"redo", L"", L"find", L"replace",
-                     L"findInFolder", L"goToLine", L"", L"followLive", L"preview"});
+                     L"findInFolder", L"goToLine", L"", L"followLive", L"preview", L"previewOnly"});
     m_compareSources->AddTo(menu);
     menu.AddSeparator();
     AddViewOptions(menu);

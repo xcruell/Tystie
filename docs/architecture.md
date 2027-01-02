@@ -27,6 +27,7 @@ languages come from Slipway, see its `docs/parts.md`. Files are only written wit
 | `Comparison/SequenceComparer` | What two sequences do not have in common |
 | `Comparison/TextComparer` | Two texts, line beside line, with the exact places within changed lines |
 | `Platform/LaunchRequest` | The command line |
+| `Platform/FileManager` | Shows a file in Skerry, or in the Explorer if Skerry is not there |
 | `Platform/InstalledFonts` | Whether a font exists |
 | `Language/` | All texts, one file per language |
 
@@ -42,7 +43,7 @@ languages come from Slipway, see its `docs/parts.md`. Files are only written wit
 | `ViewModels/SessionViewModel` | Backing up while typing, and bringing everything back at the start |
 | `ViewModels/SearchViewModel` | The search in the active document |
 | `ViewModels/FolderSearchViewModel` | The search in a folder, and replacing what was chosen |
-| `ViewModels/PreviewViewModel` | Reading the active document as Markdown in the background while typing, and whether the preview is hidden, beside the text or alone |
+| `ViewModels/PreviewViewModel` | Reading the active document as Markdown in the background while typing, and whether the preview is hidden, beside the text or alone. Ticks tasks off in the text. |
 | `ViewModels/PreviewPictures` | Loading the pictures of the preview, a few at the same time, and remembering those from the internet |
 | `ViewModels/CompareViewModel` | Two texts and their comparison, calculated in the background |
 | `ViewModels/Attempt` | Carrying an error from a background thread back |
@@ -94,6 +95,9 @@ languages come from Slipway, see its `docs/parts.md`. Files are only written wit
   document, because even looking for one on another computer tells that computer something. Pictures from the
   internet are loaded only if the user turns that on, only over HTTPS, and not while an address is being typed.
   Links never start a program.
+- **Ticking a task changes one byte of the text**, and only if the text is still the one that was read. The elements
+  stay, so nothing jumps. A mouse needs Ctrl for it, because a plain click is often an accident. Headings can be
+  tasks too, which GitHub does not know.
 - **The icons for files are in `icons/files`.** Windows remembers icons by their path. If they look different one day,
   they need another folder.
 - **The preview is built in moments of 12 ms**, and blocks that did not change keep their elements. Above 256 KB there

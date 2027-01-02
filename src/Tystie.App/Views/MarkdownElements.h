@@ -14,10 +14,17 @@ class MarkdownElements
 public:
     using Element = winrt::Microsoft::UI::Xaml::FrameworkElement;
 
-    // followLink gets a link as the document says it.
+    struct Actions
+    {
+        // Gets a link as the document says it.
+        std::function<void(std::wstring link)> followLink;
+        // Ticks a task off, or takes that back. mark is the element of it. False if that does not work now.
+        std::function<bool(Element const& mark, size_t taskNumber)> tick;
+    };
+
     MarkdownElements(winrt::Microsoft::UI::Xaml::XamlRoot const& root, const LanguageCatalog& languages,
-                     std::function<void(std::wstring link)> followLink, PreviewPictures& pictures,
-                     slipway::IconProvider& icons, slipway::ErrorReporter& errors);
+                     Actions actions, PreviewPictures& pictures, slipway::IconProvider& icons,
+                     slipway::ErrorReporter& errors);
 
     // Elements that exist already keep their colors.
     void Paint(const SyntaxPalette& colors);
@@ -36,12 +43,21 @@ private:
                     const PreviewViewModel::Preview& preview) const;
     [[nodiscard]] Element CreateList(const MarkdownBlock& list,
                                      const PreviewViewModel::Preview& preview) const;
-    [[nodiscard]] Element CreateMarker(const MarkdownBlock& list, size_t index) const;
+    // What stands in front of the item.
+    [[nodiscard]] Element CreateMarker(const MarkdownBlock& list, size_t index,
+                                       const PreviewViewModel::Preview& preview) const;
+    [[nodiscard]] Element CreateHeading(const MarkdownBlock& heading,
+                                        const PreviewViewModel::Preview& preview) const;
+    // For an item or a heading.
+    [[nodiscard]] Element CreateTaskMark(const MarkdownBlock& task, const wchar_t* style,
+                                         const PreviewViewModel::Preview& preview) const;
     [[nodiscard]] Element CreateQuote(const MarkdownBlock& quote,
                                       const PreviewViewModel::Preview& preview) const;
     [[nodiscard]] Element CreateTable(const MarkdownBlock& table,
                                       const PreviewViewModel::Preview& preview) const;
-    [[nodiscard]] Element CreateCode(const MarkdownBlock& code) const;
+    [[nodiscard]] Element CreateCode(const MarkdownBlock& code,
+                                     const PreviewViewModel::Preview& preview) const;
+    [[nodiscard]] Element CreateCopyButton(std::wstring text) const;
     [[nodiscard]] Element CreatePicture(const MarkdownSpan& picture,
                                         const PreviewViewModel::Preview& preview) const;
     // image leads to the link of the picture, if it has one.
@@ -53,7 +69,7 @@ private:
                                             const std::wstring& documentPath) const;
 
     const LanguageCatalog& m_languages;
-    std::function<void(std::wstring)> m_followLink;
+    Actions m_actions;
     PreviewPictures& m_pictures;
     slipway::IconProvider& m_icons;
     slipway::ErrorReporter& m_errors;

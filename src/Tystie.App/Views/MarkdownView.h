@@ -33,6 +33,8 @@ private:
     // Creates the missing elements for a moment, and the others later: many of them take seconds.
     void Fill();
     void FollowLink(const std::wstring& link);
+    // See MarkdownElements::Actions.
+    bool Tick(winrt::Microsoft::UI::Xaml::FrameworkElement const& mark, size_t taskNumber);
     void ScrollToHeading(std::wstring_view anchor) const;
     void ScrollTo(double offset) const;
     // Where the block begins, in the scrolled content. If its element is missing: where that will be.

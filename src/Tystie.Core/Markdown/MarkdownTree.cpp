@@ -267,8 +267,14 @@ void MarkdownTree::Enter(MD_BLOCKTYPE type, const void* detail)
         break;
     case MD_BLOCK_LI: {
         const auto& item = As<MD_BLOCK_LI_DETAIL>(detail);
-        Open({.kind = Kind::Item,
-              .isDone = item.is_task ? std::optional{item.task_mark != ' '} : std::nullopt});
+        Open({.kind = Kind::Item});
+        if (item.is_task)
+        {
+            MarkdownBlock& task = *m_open.back().block;
+            task.isDone = item.task_mark != ' ';
+            task.taskNumber = m_tasks++;
+            task.taskMark = item.task_mark_offset;
+        }
         break;
     }
     case MD_BLOCK_HR:
@@ -327,6 +333,10 @@ void MarkdownTree::Leave(MD_BLOCKTYPE type)
     }
     CloseLooseText();
     const bool isOnlyNotice = type == MD_BLOCK_P && TakeNotice();
+    if (type == MD_BLOCK_H)
+    {
+        TakeTask();
+    }
     // What HTML has opened in a list or quote ends with it.
     m_containers.erase(m_containers.begin() + std::min(m_open.back().containers, m_containers.size()),
                        m_containers.end());
@@ -477,6 +487,10 @@ void MarkdownTree::Open(MarkdownBlock block)
                                  [](const HtmlContainer& candidate) { return candidate.side.has_value(); });
         block.side = container == m_containers.rend() ? MarkdownBlock::Side::Left : *container->side;
     }
+    if (m_open.size() == 1)
+    {
+        m_tasks = 0;
+    }
     // The blocks above do not change as long as this one is open, so the address stays valid.
     m_open.push_back({&m_open.back().block->children.emplace_back(std::move(block)), m_containers.size()});
 }
@@ -536,6 +550,30 @@ bool MarkdownTree::TakeNotice()
         text.spans.clear();
     }
     return quote.notice.has_value();
+}
+
+void MarkdownTree::TakeTask()
+{
+    constexpr size_t MarkLength = 3;
+    MarkdownBlock& heading = *m_open.back().block;
+    if (heading.spans.empty() || heading.spans.front().kind != MarkdownSpan::Kind::Text || !heading.position)
+    {
+        return;
+    }
+    // The source tells whether the text was meant like that, and not escaped or made of entities.
+    const size_t start = *heading.position;
+    const std::string_view mark = m_source.substr(start, MarkLength);
+    const bool isDone = mark == "[x]" || mark == "[X]";
+    std::wstring& text = heading.spans.front().text;
+    if ((!isDone && mark != "[ ]") || (start > 0 && m_source[start - 1] == '\\') ||
+        text.size() <= MarkLength + 1 || !text.starts_with(ToText(mark)) || text[MarkLength] != L' ')
+    {
+        return;
+    }
+    text.erase(0, std::min(text.find_first_not_of(L' ', MarkLength), text.size()));
+    heading.isDone = isDone;
+    heading.taskNumber = m_tasks++;
+    heading.taskMark = start + 1;
 }
 
 void MarkdownTree::RememberPosition(std::string_view text)

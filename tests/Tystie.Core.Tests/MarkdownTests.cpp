@@ -93,6 +93,37 @@ public:
         Assert::AreEqual<std::wstring>(L"b", numbers.children.at(1).children.at(0).spans.at(0).text);
     }
 
+    TEST_METHOD(FindsTasks)
+    {
+        const std::string text = "\xC3\xA4\n\n- [ ] a\n  1. [X] b\n- c\n\n> - [x] d\n\n## [ ] 1. *e*\n";
+        std::vector<MarkdownBlock> blocks = ParseMarkdown(text);
+        const auto markOf = [&](size_t block, size_t number) {
+            const MarkdownBlock* const task = FindTask(blocks.at(block), number);
+            Assert::IsNotNull(task);
+            Assert::AreEqual(*task->isDone, text.at(task->taskMark) != ' ');
+            return text.substr(task->taskMark - 1, 5);
+        };
+        Assert::AreEqual<std::string>("[ ] a", markOf(1, 0));
+        Assert::AreEqual<std::string>("[X] b", markOf(1, 1));
+        Assert::IsNull(FindTask(blocks[1], 2));
+        Assert::IsNull(FindTask(blocks[0], 0));
+        Assert::AreEqual<std::string>("[x] d", markOf(2, 0));
+        Assert::AreEqual<std::string>("[ ] 1", markOf(3, 0));
+        Assert::AreEqual<std::wstring>(L"1. ", blocks[3].spans.at(0).text);
+        // As GitHub calls it, where the brackets are a part of the text.
+        Assert::AreEqual<std::wstring>(L"--1-e", AnchorOf(blocks[3]));
+    }
+
+    TEST_METHOD(KeepsHeadingsThatAreNoTasks)
+    {
+        for (const char* text : {"# \\[ ] a", "# &#91; ] a", "# [ ]", "# [ ]a", "# a [ ] b", "# `[ ] a`",
+                                 "# [x](b) a", "# [y] a", "#"})
+        {
+            Assert::IsFalse(First(text).isDone.has_value());
+        }
+        Assert::AreEqual<std::wstring>(L"[ ] a", First("# \\[ ] a").spans.at(0).text);
+    }
+
     TEST_METHOD(ReadsTables)
     {
         const MarkdownBlock table = First("| a | b |\n|:-:|--:|\n| 1 | **2** |\n");

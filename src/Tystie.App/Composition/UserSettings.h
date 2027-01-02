@@ -32,6 +32,10 @@ struct ViewSettings
     bool hidesTextBesidePreview{};
     // Pictures of a preview from the internet. Each tells its server that somebody looks at it.
     bool loadsPictures{};
+    // Beside the code in a preview.
+    bool showsCopyButtons{true};
+    // Ctrl and a click on a task in a preview change the text.
+    bool ticksTasks{true};
     // The limits of Scintilla.
     static constexpr int LeastZoom = -10;
     static constexpr int MostZoom = 60;

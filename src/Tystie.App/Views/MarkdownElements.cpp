@@ -4,6 +4,8 @@
 #include "Language/Texts.h"
 #include "Markdown/LinkTarget.h"
 #include "Slipway.Core/Platform/Utf8.h"
+#include "Slipway/Commands/ClipboardText.h"
+#include "Slipway/Commands/PressedKeys.h"
 #include "Slipway/Controls/StyledElements.h"
 #include "Slipway/Themes/PictureBitmap.h"
 #include "Slipway/Themes/ThemeResource.h"
@@ -126,6 +128,27 @@ winrt::fire_and_forget ShowContent(Image image, std::shared_ptr<const PictureCon
     }
 }
 
+// Programs for Windows expect these line endings.
+std::wstring WithWindowsLineEndings(std::wstring_view text)
+{
+    std::wstring result;
+    for (const wchar_t character : text)
+    {
+        if (character == L'\n')
+        {
+            result += L'\r';
+        }
+        result += character;
+    }
+    return result;
+}
+
+void NameTask(Primitives::ToggleButton const& mark, bool isDone)
+{
+    const Texts& texts = CurrentTexts();
+    Automation::AutomationProperties::SetName(mark, isDone ? texts.taskDone() : texts.taskOpen());
+}
+
 // How a notice of GitHub looks and is called.
 struct NoticeLook
 {
@@ -204,11 +227,10 @@ ColumnDefinition CreateColumn(double width, GridUnitType unit)
 
 } // namespace
 
-MarkdownElements::MarkdownElements(XamlRoot const& root, const LanguageCatalog& languages,
-                                   std::function<void(std::wstring link)> followLink,
+MarkdownElements::MarkdownElements(XamlRoot const& root, const LanguageCatalog& languages, Actions actions,
                                    PreviewPictures& pictures, slipway::IconProvider& icons,
                                    slipway::ErrorReporter& errors)
-    : m_languages{languages}, m_followLink{std::move(followLink)}, m_pictures{pictures}, m_icons{icons},
+    : m_languages{languages}, m_actions{std::move(actions)}, m_pictures{pictures}, m_icons{icons},
       m_errors{errors}, m_code{std::make_unique<EditorView>(root, errors)}
 {
 }
@@ -227,13 +249,8 @@ FrameworkElement MarkdownElements::Create(const MarkdownBlock& block,
     {
     case Paragraph:
         return CreateText(block, L"MarkdownTextStyle", preview);
-    case Heading: {
-        const RichTextBlock heading =
-            CreateText(block, std::format(L"MarkdownHeading{}Style", block.level).c_str(), preview);
-        Automation::AutomationProperties::SetHeadingLevel(
-            heading, static_cast<Automation::Peers::AutomationHeadingLevel>(block.level));
-        return heading;
-    }
+    case Heading:
+        return CreateHeading(block, preview);
     case Quote:
         return CreateQuote(block, preview);
     case List:
@@ -241,7 +258,7 @@ FrameworkElement MarkdownElements::Create(const MarkdownBlock& block,
     case Item:
         return CreateAll(block.children, preview);
     case Code:
-        return CreateCode(block);
+        return CreateCode(block, preview);
     case Rule: {
         const Border rule;
         ApplyStyle(rule, L"MarkdownRuleStyle");
@@ -309,7 +326,7 @@ size_t MarkdownElements::AddSpans(Inlines const& inlines, const std::vector<Mark
     link.Foreground(CreateBrush(m_colors.link));
     ToolTipService::SetToolTip(link, winrt::box_value(span.link));
     link.Click([this, target = span.link](auto&&, auto&&) {
-        m_errors.Guard(ErrorContext, [&] { m_followLink(target); });
+        m_errors.Guard(ErrorContext, [&] { m_actions.followLink(target); });
     });
     size_t next = first;
     for (; next < spans.size() && spans[next].link == span.link &&
@@ -334,7 +351,7 @@ FrameworkElement MarkdownElements::CreateList(const MarkdownBlock& list,
         RowDefinition row;
         row.Height({1, GridUnitType::Auto});
         grid.RowDefinitions().Append(row);
-        const Element marker = CreateMarker(list, index);
+        const Element marker = CreateMarker(list, index, preview);
         const Element content = Create(list.children[index], preview);
         Grid::SetColumn(content, 1);
         for (const Element& element : {marker, content})
@@ -346,20 +363,77 @@ FrameworkElement MarkdownElements::CreateList(const MarkdownBlock& list,
     return grid;
 }
 
-FrameworkElement MarkdownElements::CreateMarker(const MarkdownBlock& list, size_t index) const
+FrameworkElement MarkdownElements::CreateMarker(const MarkdownBlock& list, size_t index,
+                                                const PreviewViewModel::Preview& preview) const
 {
-    if (const std::optional<bool> isDone = list.children[index].isDone)
+    if (list.children[index].isDone)
     {
-        const Primitives::ToggleButton mark;
-        ApplyStyle(mark, L"MarkdownTaskStyle");
-        mark.IsChecked(*isDone);
-        const Texts& texts = CurrentTexts();
-        Automation::AutomationProperties::SetName(mark, *isDone ? texts.taskDone() : texts.taskOpen());
-        return mark;
+        return CreateTaskMark(list.children[index], L"MarkdownTaskStyle", preview);
     }
     return slipway::CreateText(list.firstNumber ? std::to_wstring(*list.firstNumber + index) + L"."
                                                 : std::wstring{L"\u2022"},
                                L"MarkdownMarkerStyle");
+}
+
+FrameworkElement MarkdownElements::CreateHeading(const MarkdownBlock& heading,
+                                                 const PreviewViewModel::Preview& preview) const
+{
+    const RichTextBlock text =
+        CreateText(heading, std::format(L"MarkdownHeading{}Style", heading.level).c_str(), preview);
+    Automation::AutomationProperties::SetHeadingLevel(
+        text, static_cast<Automation::Peers::AutomationHeadingLevel>(heading.level));
+    if (!heading.isDone)
+    {
+        return text;
+    }
+    const Grid row;
+    row.ColumnDefinitions().Append(CreateColumn(1, GridUnitType::Auto));
+    row.ColumnDefinitions().Append(CreateColumn(1, GridUnitType::Star));
+    row.Children().Append(CreateTaskMark(heading, L"MarkdownHeadingTaskStyle", preview));
+    Grid::SetColumn(text, 1);
+    row.Children().Append(text);
+    return row;
+}
+
+FrameworkElement MarkdownElements::CreateTaskMark(const MarkdownBlock& task, const wchar_t* style,
+                                                  const PreviewViewModel::Preview& preview) const
+{
+    const Primitives::ToggleButton mark;
+    ApplyStyle(mark, style);
+    mark.IsChecked(*task.isDone);
+    NameTask(mark, *task.isDone);
+    if (!preview.choices.ticksTasks)
+    {
+        mark.IsHitTestVisible(false);
+        mark.IsTabStop(false);
+        return mark;
+    }
+    ToolTipService::SetToolTip(mark, winrt::box_value(CurrentTexts().tickTasks()));
+    // Not its click, which assistive technology leaves out.
+    const auto toggled = [this, number = task.taskNumber,
+                          shown = std::make_shared<bool>(*task.isDone)](auto const& sender, auto&&) {
+        m_errors.Guard(ErrorContext, [&] {
+            const auto changed = sender.template as<Primitives::ToggleButton>();
+            const bool isDone = changed.IsChecked().Value();
+            if (isDone == *shown)
+            {
+                return;
+            }
+            // A click of the mouse without the key can be an accident.
+            const bool isAccident = changed.IsPointerOver() && changed.FocusState() == FocusState::Pointer &&
+                                    !slipway::IsKeyDown(winrt::Windows::System::VirtualKey::Control);
+            if (isAccident || !m_actions.tick(changed, number))
+            {
+                changed.IsChecked(*shown);
+                return;
+            }
+            *shown = isDone;
+            NameTask(changed, isDone);
+        });
+    };
+    mark.Checked(toggled);
+    mark.Unchecked(toggled);
+    return mark;
 }
 
 FrameworkElement MarkdownElements::CreateQuote(const MarkdownBlock& quote,
@@ -467,7 +541,8 @@ FrameworkElement MarkdownElements::CreateTable(const MarkdownBlock& table,
     return scroller;
 }
 
-FrameworkElement MarkdownElements::CreateCode(const MarkdownBlock& code) const
+FrameworkElement MarkdownElements::CreateCode(const MarkdownBlock& code,
+                                              const PreviewViewModel::Preview& preview) const
 {
     const RichTextBlock text;
     ApplyStyle(text, L"MarkdownCodeStyle");
@@ -491,8 +566,49 @@ FrameworkElement MarkdownElements::CreateCode(const MarkdownBlock& code) const
     ApplyStyle(plate, L"MarkdownCodePlateStyle");
     // The colors of the code are made to be readable on this one.
     plate.Background(CreateBrush(m_colors.currentLine));
-    plate.Child(text);
+    if (!preview.choices.showsCopyButtons)
+    {
+        plate.Child(text);
+        return plate;
+    }
+    const Grid row;
+    row.ColumnDefinitions().Append(CreateColumn(1, GridUnitType::Star));
+    row.ColumnDefinitions().Append(CreateColumn(1, GridUnitType::Auto));
+    row.Children().Append(text);
+    const Element copy = CreateCopyButton(WithWindowsLineEndings(slipway::FromUtf8(content).value()));
+    Grid::SetColumn(copy, 1);
+    row.Children().Append(copy);
+    plate.Child(row);
     return plate;
+}
+
+FrameworkElement MarkdownElements::CreateCopyButton(std::wstring text) const
+{
+    const Button button;
+    ApplyStyle(button, L"MarkdownCopyStyle");
+    const Image icon = slipway::CreateIcon(m_icons.Get(Icon::Copy), L"MarkSize");
+    button.Content(icon);
+    const wchar_t* const name = CurrentTexts().copy();
+    ToolTipService::SetToolTip(button, winrt::box_value(name));
+    Automation::AutomationProperties::SetName(button, name);
+    button.Click([this, icon, text = std::move(text)](auto&&, auto&&) {
+        m_errors.Guard(ErrorContext, [&] {
+            slipway::CopyText(text);
+            icon.Source(m_icons.Get(Icon::Done));
+        });
+    });
+    // The sign that it has worked stays as long as the user is there.
+    const auto reset = [this, weakIcon = winrt::make_weak(icon)](auto&&, auto&&) {
+        m_errors.Guard(ErrorContext, [&] {
+            if (const auto shown = weakIcon.get())
+            {
+                shown.Source(m_icons.Get(Icon::Copy));
+            }
+        });
+    };
+    button.PointerExited(reset);
+    button.LostFocus(reset);
+    return button;
 }
 
 FrameworkElement MarkdownElements::CreatePicture(const MarkdownSpan& picture,
@@ -502,7 +618,7 @@ FrameworkElement MarkdownElements::CreatePicture(const MarkdownSpan& picture,
     const auto file = preview.pictures.find(picture.source);
     const bool isFile = file != preview.pictures.end();
     const Element placeholder = CreatePlaceholder(picture, preview.documentPath);
-    if (!isFile && (!preview.loadsPictures || target.kind != LinkTarget::Kind::Web))
+    if (!isFile && (!preview.choices.loadsPictures || target.kind != LinkTarget::Kind::Web))
     {
         return placeholder;
     }
@@ -549,7 +665,7 @@ FrameworkElement MarkdownElements::AddLink(const MarkdownSpan& picture, Image co
     ToolTipService::SetToolTip(button, winrt::box_value(picture.link));
     Automation::AutomationProperties::SetName(button, picture.text);
     button.Click([this, target = picture.link](auto&&, auto&&) {
-        m_errors.Guard(ErrorContext, [&] { m_followLink(target); });
+        m_errors.Guard(ErrorContext, [&] { m_actions.followLink(target); });
     });
     return button;
 }
@@ -574,8 +690,9 @@ FrameworkElement MarkdownElements::CreatePlaceholder(const MarkdownSpan& picture
     button.Content(content);
     const std::wstring& target = picture.link.empty() ? picture.source : picture.link;
     button.IsEnabled((isOnline || !picture.link.empty()) && CanFollow(target, documentPath));
-    button.Click(
-        [this, target](auto&&, auto&&) { m_errors.Guard(ErrorContext, [&] { m_followLink(target); }); });
+    button.Click([this, target](auto&&, auto&&) {
+        m_errors.Guard(ErrorContext, [&] { m_actions.followLink(target); });
+    });
     const std::wstring description = std::format(L"{}\n{}", reason, picture.source);
     ToolTipService::SetToolTip(button, winrt::box_value(description));
     Automation::AutomationProperties::SetName(button, std::format(L"{} {}", picture.text, description));

@@ -33,6 +33,8 @@ struct Texts
     Phrase<> leaveGroup;
     Phrase<> tabLook;
     Phrase<> closeOthers;
+    // The name of a program.
+    Phrase<1> showIn;
     Phrase<> editGroup;
     Phrase<> collapseGroup;
     Phrase<> expandGroup;
@@ -124,6 +126,8 @@ struct Texts
     Phrase<> textOnly;
     Phrase<> textAndPreview;
     Phrase<> previewOnly;
+    Phrase<> copyButtons;
+    Phrase<> tickTasks;
     Phrase<> loadPictures;
     Phrase<> loadPicturesHint;
     Phrase<> pictureFromInternet;
